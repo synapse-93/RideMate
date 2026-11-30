@@ -14,10 +14,13 @@ import {
   Users,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost";
+import { HoldSosButton } from "@/components/sos/HoldSosButton";
 
 interface OfferedRide {
   id: string;
   originLabel: string;
+  originLat: number;
+  originLng: number;
   destLabel: string;
   distanceKm: number;
   estimatedDurationMin: number;
@@ -43,6 +46,8 @@ interface RequestedRide {
   ride: {
     id: string;
     originLabel: string;
+    originLat: number;
+    originLng: number;
     destLabel: string;
     distanceKm: number;
     estimatedDurationMin: number;
@@ -136,6 +141,15 @@ export default function TripsPage() {
     );
   }
 
+  const activeInProgressRide =
+    offered.find((r) => r.status === "IN_PROGRESS") ??
+    requested.find(
+      (r) =>
+        (r.status === "ACCEPTED" || r.status === "PENDING") &&
+        r.ride.status === "IN_PROGRESS"
+    )?.ride ??
+    null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -156,6 +170,21 @@ export default function TripsPage() {
           Offer Ride
         </Link>
       </div>
+
+      {activeInProgressRide && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            Active Trip in Progress · {shortPlace(activeInProgressRide.originLabel)} →{" "}
+            {shortPlace(activeInProgressRide.destLabel)}
+          </p>
+          <HoldSosButton
+            compact
+            rideId={activeInProgressRide.id}
+            fallbackLat={activeInProgressRide.originLat}
+            fallbackLng={activeInProgressRide.originLng}
+          />
+        </div>
+      )}
 
       {/* Tactile Segmented Pill Tabs */}
       <div className="inline-flex gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">

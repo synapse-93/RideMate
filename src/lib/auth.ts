@@ -20,6 +20,7 @@ export type { AuthTokenPayload };
 export interface SafeUser {
   id: string;
   email: string;
+  username: string | null;
   fullName: string;
   collegeIdNumber: string | null;
   gender: Gender;
@@ -42,6 +43,7 @@ export interface SafeUser {
 export const SAFE_USER_SELECT = {
   id: true,
   email: true,
+  username: true,
   fullName: true,
   collegeIdNumber: true,
   gender: true,

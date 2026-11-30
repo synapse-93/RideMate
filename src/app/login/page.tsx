@@ -11,11 +11,11 @@ import {
 } from "lucide-react";
 
 const DEMO_ACCOUNTS = [
-  { role: "Admin", name: "Campus Admin", email: "admin@rvce.edu.in" },
-  { role: "Driver · Car", name: "Aarav Sharma", email: "aarav.driver@rvce.edu.in" },
-  { role: "Driver · Women-Only", name: "Priya Nair", email: "priya.driver@rvce.edu.in" },
-  { role: "Rider · Female", name: "Ananya Rao", email: "ananya.student@college.edu.in" },
-  { role: "Rider · Pending ID", name: "Rohan Kulkarni", email: "rohan.student@college.edu.in" },
+  { role: "@admin · Admin", name: "Campus Admin", email: "admin@rvce.edu.in" },
+  { role: "@aarav · Car", name: "Aarav Sharma", email: "aarav.driver@rvce.edu.in" },
+  { role: "@priya · Women-Only", name: "Priya Nair", email: "priya.driver@rvce.edu.in" },
+  { role: "@ananya · Female", name: "Ananya Rao", email: "ananya.student@college.edu.in" },
+  { role: "@rohan · Pending ID", name: "Rohan Kulkarni", email: "rohan.student@college.edu.in" },
 ] as const;
 
 function LoginFormContent() {

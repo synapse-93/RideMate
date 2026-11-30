@@ -24,9 +24,12 @@ import {
   Ticket,
   User,
 } from "lucide-react";
+import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
+import { unlockAudio } from "@/lib/sosAudio";
 
 export interface NavUser {
   id: string;
+  username?: string | null;
   fullName: string;
   email: string;
   role: "STUDENT" | "ADMIN";
@@ -103,6 +106,19 @@ export function AppShell({ children }: AppShellProps) {
     }
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  useEffect(() => {
+    function handleFirstGesture(): void {
+      void unlockAudio();
+    }
+    window.addEventListener("pointerdown", handleFirstGesture, {
+      once: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstGesture);
+    };
   }, []);
 
   useEffect(() => {
@@ -202,9 +218,11 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-ink)] flex flex-col">
+    <div className="min-h-[100dvh] bg-[var(--bg-canvas)] text-[var(--text-ink)] flex flex-col">
+      <IncomingSosCallOverlay authenticated={Boolean(user)} />
+
       {/* Frosted Transit Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-15 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
             {/* Brand Mark -> Home */}
@@ -393,14 +411,14 @@ export function AppShell({ children }: AppShellProps) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-5 sm:py-8 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-12">
         {children}
       </main>
 
       {/* Compact Thumb-Friendly Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 pb-safe border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-4 h-16 max-w-md mx-auto">
           {MOBILE_NAV_ITEMS.map((item) => {
@@ -410,7 +428,7 @@ export function AppShell({ children }: AppShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`btn-press flex flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
+                className={`btn-press min-h-[48px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
                   active
                     ? "text-[var(--accent-signal)]"
                     : "text-[var(--text-muted)]"
@@ -418,7 +436,7 @@ export function AppShell({ children }: AppShellProps) {
               >
                 <span
                   className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                    active ? "bg-[var(--accent-signal)]/12" : ""
+                    active ? "pop-spring bg-[var(--accent-signal)]/12" : ""
                   }`}
                 >
                   <Icon className="h-4 w-4" />

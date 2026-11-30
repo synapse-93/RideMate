@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState<"FORM" | "OTP">("FORM");
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<"MALE" | "FEMALE" | "OTHER">("FEMALE");
@@ -30,6 +31,7 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName,
+          username,
           email,
           password,
           gender,
@@ -119,6 +121,35 @@ export default function RegisterPage() {
                 placeholder="e.g., Kavya Menon"
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Campus Username
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[var(--text-muted)]">
+                  @
+                </span>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={20}
+                  pattern="[a-z0-9_]{3,20}"
+                  value={username}
+                  onChange={(e) =>
+                    setUsername(
+                      e.target.value.replace(/[^a-zA-Z0-9_]/g, "").toLowerCase()
+                    )
+                  }
+                  placeholder="kavya_m"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-8 pr-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                />
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                3–20 lowercase letters, numbers, or underscores · used for SOS contacts.
+              </p>
             </div>
 
             <div className="space-y-1.5">

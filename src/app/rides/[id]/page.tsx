@@ -27,7 +27,6 @@ import {
   Route,
   Send,
   Shield,
-  ShieldAlert,
   Star,
   Users,
   X,
@@ -38,6 +37,7 @@ import {
   type SelectedLocation,
 } from "@/components/map/LocationAutocomplete";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { HoldSosButton, type LiveSosState } from "@/components/sos/HoldSosButton";
 import { estimateFuelSplit, formatInr, type CostVehicleType } from "@/lib/cost";
 import {
   interpolateAlongPolyline,
@@ -85,14 +85,17 @@ interface SosItem {
   lat: number;
   lng: number;
   note: string | null;
+  status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED";
   resolved: boolean;
   createdAt: string;
   user: {
     id: string;
+    username?: string | null;
     fullName: string;
     emergencyContactName: string | null;
     emergencyContactPhone: string | null;
   };
+  deliveries?: LiveSosState["deliveries"];
 }
 
 interface RideDetail {
@@ -197,8 +200,6 @@ export default function RideDetailPage() {
   const [reportReason, setReportReason] = useState("Unsafe driving or behavior");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
-
-  const [triggeringSos, setTriggeringSos] = useState(false);
 
   const reloadRide = useCallback(async () => {
     const res = await fetch(`/api/rides/${rideId}`, { cache: "no-store" });
@@ -544,36 +545,6 @@ export default function RideDetailPage() {
     }
   }
 
-  async function handleTriggerSos(): Promise<void> {
-    if (!ride) return;
-    setTriggeringSos(true);
-    setActionNotice(null);
-    const coords = liveCoords ?? { lat: ride.originLat, lng: ride.originLng };
-    try {
-      const res = await fetch("/api/sos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rideId,
-          lat: coords.lat,
-          lng: coords.lng,
-          note: "Emergency SOS triggered during active trip (Demo Simulation).",
-        }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setActionNotice(data.error ?? "SOS trigger failed");
-        return;
-      }
-      setActionNotice(
-        "SOS alert logged (Demo Simulation). Co-riders and campus admins have been notified."
-      );
-      await reloadRide();
-    } finally {
-      setTriggeringSos(false);
-    }
-  }
-
   async function handleResolveSos(sosId: string): Promise<void> {
     await fetch("/api/sos", {
       method: "PATCH",
@@ -668,7 +639,19 @@ export default function RideDetailPage() {
     1,
     Math.round(ride.estimatedDurationMin * (1 - simProgress))
   );
-  const activeSosEvents = ride.sosEvents.filter((s) => !s.resolved);
+  const activeSosEvents = ride.sosEvents.filter(
+    (s) => !s.resolved && s.status !== "RESOLVED"
+  );
+  const latestActiveSos: LiveSosState | null = activeSosEvents[0]
+    ? {
+        id: activeSosEvents[0].id,
+        status: activeSosEvents[0].status,
+        lat: activeSosEvents[0].lat,
+        lng: activeSosEvents[0].lng,
+        createdAt: activeSosEvents[0].createdAt,
+        deliveries: activeSosEvents[0].deliveries ?? [],
+      }
+    : null;
 
   return (
     <div className="space-y-6 card-enter">
@@ -917,34 +900,23 @@ export default function RideDetailPage() {
                   }
                 : undefined
             }
-            heightClassName="h-80 sm:h-96"
+            heightClassName="h-[36dvh] min-h-[250px] lg:h-96"
           />
 
-          {/* Safety & SOS Strip */}
+          {/* 2-Second Hold-to-SOS Trigger & Live Alert Receipts */}
           {isSosParticipant && ride.status !== "CANCELLED" && (
-            <div className="rounded-2xl border border-rose-500/30 bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-                  <ShieldAlert className="h-4 w-4" />
-                  Emergency SOS
-                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
-                    Demo Simulation
-                  </span>
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Logs your live coordinates and alerts co-riders &amp; campus
-                  admins instantly.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={triggeringSos}
-                onClick={() => void handleTriggerSos()}
-                className="btn-press rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50 shrink-0"
-              >
-                {triggeringSos ? "Sending SOS…" : "Trigger SOS Alert"}
-              </button>
-            </div>
+            <HoldSosButton
+              rideId={ride.id}
+              fallbackLat={liveCoords?.lat ?? ride.originLat}
+              fallbackLng={liveCoords?.lng ?? ride.originLng}
+              initialSos={latestActiveSos}
+              onTriggered={() => {
+                setActionNotice(
+                  "SOS alert sent! Ringing your @username trusted contacts and co-riders."
+                );
+                void reloadRide();
+              }}
+            />
           )}
 
           {/* Always-Accessible Ride Chat (Pre-Booking Questions + Driver Replies + 3s Polling) */}
@@ -1051,7 +1023,10 @@ export default function RideDetailPage() {
                   </p>
                 )}
 
-                <form onSubmit={handleSendChat} className="flex gap-2">
+                <form
+                  onSubmit={handleSendChat}
+                  className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:static z-20 flex gap-2 bg-[var(--bg-surface)] pt-2"
+                >
                   <input
                     type="text"
                     value={chatInput}

@@ -1,0 +1,444 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Car,
+  ExternalLink,
+  MapPin,
+  PhoneCall,
+  ShieldAlert,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { RideMap } from "@/components/map/RideMap";
+import {
+  startSosRingtone,
+  stopSosRingtone,
+  unlockAudio,
+} from "@/lib/sosAudio";
+
+interface IncomingSosAlert {
+  deliveryId: string;
+  sosEventId: string;
+  status: "SENT" | "ACKNOWLEDGED";
+  createdAt: string;
+  lat: number;
+  lng: number;
+  accuracyMeters: number | null;
+  note: string | null;
+  sender: {
+    id: string;
+    fullName: string;
+    username: string | null;
+  };
+  ride: {
+    id: string;
+    originLabel: string;
+    destLabel: string;
+    driverName: string;
+    vehicleType: string;
+    vehicleModel: string | null;
+    vehiclePlate: string | null;
+  } | null;
+}
+
+interface IncomingSosCallOverlayProps {
+  authenticated: boolean;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SO";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatDurationMMSS(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = String(Math.floor(safe / 60)).padStart(2, "0");
+  const secs = String(safe % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+export function IncomingSosCallOverlay({
+  authenticated,
+}: IncomingSosCallOverlayProps) {
+  const [incomingAlert, setIncomingAlert] = useState<IncomingSosAlert | null>(
+    null
+  );
+  const [acknowledgedAlert, setAcknowledgedAlert] =
+    useState<IncomingSosAlert | null>(null);
+  const [mutedIds, setMutedIds] = useState<Record<string, boolean>>({});
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [acking, setAcking] = useState(false);
+  const mutedIdsRef = useRef<Record<string, boolean>>({});
+
+  useEffect(() => {
+    mutedIdsRef.current = mutedIds;
+  }, [mutedIds]);
+
+  const pollIncoming = useCallback(async () => {
+    if (!authenticated) return;
+    try {
+      const res = await fetch("/api/sos/incoming", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { alerts?: IncomingSosAlert[] };
+      const firstActive = (data.alerts ?? []).find(
+        (a) => !mutedIdsRef.current[a.sosEventId]
+      );
+      if (firstActive) {
+        setIncomingAlert(firstActive);
+      } else {
+        setIncomingAlert(null);
+      }
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [authenticated]);
+
+  useEffect(() => {
+    if (!authenticated) {
+      stopSosRingtone();
+      return;
+    }
+
+    let cancelled = false;
+    async function initialPoll(): Promise<void> {
+      if (!cancelled) {
+        await pollIncoming();
+      }
+    }
+    void initialPoll();
+    const timer = setInterval(() => {
+      void pollIncoming();
+    }, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      stopSosRingtone();
+    };
+  }, [authenticated, pollIncoming]);
+
+  const activeIncoming = authenticated ? incomingAlert : null;
+  const activeAcknowledged = authenticated ? acknowledgedAlert : null;
+
+  // Start / stop looping ringtone whenever activeIncoming changes
+  useEffect(() => {
+    if (!activeIncoming || activeAcknowledged) {
+      stopSosRingtone();
+      return;
+    }
+
+    let cancelled = false;
+    async function beginRinging(): Promise<void> {
+      const playing = await startSosRingtone();
+      if (!cancelled) {
+        setAudioBlocked(!playing);
+      }
+    }
+    void beginRinging();
+
+    return () => {
+      cancelled = true;
+      stopSosRingtone();
+    };
+  }, [activeIncoming, activeAcknowledged]);
+
+  // Ticking elapsed duration counter
+  useEffect(() => {
+    const active = activeIncoming ?? activeAcknowledged;
+    if (!active) {
+      return;
+    }
+
+    const createdMs = new Date(active.createdAt).getTime();
+    const tick = () => {
+      const diff = Math.floor((Date.now() - createdMs) / 1000);
+      setElapsedSec(Math.max(0, diff));
+    };
+
+    const initTimer = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [activeIncoming, activeAcknowledged]);
+
+  async function handleUnmuteTap(): Promise<void> {
+    const ok = await unlockAudio();
+    if (ok) {
+      await startSosRingtone();
+      setAudioBlocked(false);
+    }
+  }
+
+  function handleMuteDismiss(): void {
+    if (!incomingAlert) return;
+    stopSosRingtone();
+    setMutedIds((prev) => ({ ...prev, [incomingAlert.sosEventId]: true }));
+    setIncomingAlert(null);
+  }
+
+  async function handleAcknowledgeAndLocate(): Promise<void> {
+    if (!incomingAlert || acking) return;
+    setAcking(true);
+    try {
+      const res = await fetch(`/api/sos/${incomingAlert.sosEventId}/ack`, {
+        method: "POST",
+      });
+      stopSosRingtone();
+      if (res.ok) {
+        setAcknowledgedAlert(incomingAlert);
+        setMutedIds((prev) => ({ ...prev, [incomingAlert.sosEventId]: true }));
+        setIncomingAlert(null);
+      }
+    } finally {
+      setAcking(false);
+    }
+  }
+
+  // Live Emergency Location Sheet after acknowledging
+  if (activeAcknowledged) {
+    const googleMapsUrl = `https://maps.google.com/?q=${activeAcknowledged.lat},${activeAcknowledged.lng}`;
+    return (
+      <div className="fixed inset-0 z-[100] flex flex-col bg-[#0F1115] text-[#F5F3EE] pt-safe pb-safe overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-between p-4 sm:p-6 gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <ShieldAlert className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                  SOS Acknowledged · Live Location
+                </p>
+                <p className="text-base font-extrabold">
+                  {activeAcknowledged.sender.fullName}{" "}
+                  {activeAcknowledged.sender.username && (
+                    <span className="font-mono text-xs text-zinc-400">
+                      @{activeAcknowledged.sender.username}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAcknowledgedAlert(null)}
+              aria-label="Close emergency location sheet"
+              className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <RideMap
+            origin={{
+              lat: activeAcknowledged.lat,
+              lng: activeAcknowledged.lng,
+              label: `${activeAcknowledged.sender.fullName}'s SOS Pin`,
+            }}
+            livePosition={{
+              lat: activeAcknowledged.lat,
+              lng: activeAcknowledged.lng,
+              label: "Emergency SOS Location",
+            }}
+            heightClassName="h-[42dvh] sm:h-80"
+          />
+
+          <div className="rounded-2xl border border-white/10 bg-[#171A21] p-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-400">GPS Coordinates</span>
+              <span className="font-mono font-bold text-white">
+                {activeAcknowledged.lat.toFixed(5)},{" "}
+                {activeAcknowledged.lng.toFixed(5)}
+              </span>
+            </div>
+            {activeAcknowledged.accuracyMeters !== null && (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Accuracy</span>
+                <span className="font-mono">
+                  ±{Math.round(activeAcknowledged.accuracyMeters)} m
+                </span>
+              </div>
+            )}
+            {activeAcknowledged.note && (
+              <p className="rounded-xl bg-white/5 px-3 py-2 text-zinc-200">
+                {activeAcknowledged.note}
+              </p>
+            )}
+            {activeAcknowledged.ride && (
+              <div className="border-t border-white/10 pt-2.5 space-y-1">
+                <p className="font-bold flex items-center gap-1.5 text-amber-300">
+                  <Car className="h-3.5 w-3.5" />
+                  In Active Ride · {activeAcknowledged.ride.driverName}
+                </p>
+                <p className="text-zinc-300">
+                  {activeAcknowledged.ride.originLabel.split(",")[0]} →{" "}
+                  {activeAcknowledged.ride.destLabel.split(",")[0]}
+                </p>
+                {activeAcknowledged.ride.vehicleModel && (
+                  <p className="font-mono text-zinc-400">
+                    {activeAcknowledged.ride.vehicleModel}{" "}
+                    {activeAcknowledged.ride.vehiclePlate
+                      ? `(${activeAcknowledged.ride.vehiclePlate})`
+                      : ""}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white hover:bg-emerald-500"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Open in Google Maps
+            </a>
+            {activeAcknowledged.ride ? (
+              <Link
+                href={`/rides/${activeAcknowledged.ride.id}`}
+                onClick={() => setAcknowledgedAlert(null)}
+                className="btn-press inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-sm font-bold text-white"
+              >
+                <MapPin className="h-4 w-4" />
+                Open Ride Pass
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAcknowledgedAlert(null)}
+                className="btn-press rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-sm font-bold text-white"
+              >
+                Done
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!activeIncoming) {
+    return null;
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Incoming Emergency SOS Call"
+      className="fixed inset-0 z-[100] flex flex-col justify-between bg-gradient-to-b from-[#1B0B10] via-[#2A0B14] to-[#0E1015] text-white pt-safe pb-safe px-6 py-8 overflow-hidden"
+    >
+      {/* Top Status Pill + Elapsed Call Timer */}
+      <div className="flex flex-col items-center gap-2 pt-2">
+        <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/20 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-rose-200">
+          <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
+          EMERGENCY SOS CALL
+        </div>
+        <span className="font-mono text-sm font-bold tracking-wider text-rose-200/80">
+          {formatDurationMMSS(elapsedSec)}
+        </span>
+      </div>
+
+      {/* Center Caller Avatar with 3 Expanding Concentric Radar Rings */}
+      <div className="flex flex-col items-center text-center space-y-6 my-auto">
+        <div className="relative flex h-44 w-44 items-center justify-center">
+          <span className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35" />
+          <span
+            className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
+            style={{ animationDelay: "0.7s" }}
+          />
+          <span
+            className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
+            style={{ animationDelay: "1.4s" }}
+          />
+          <div className="relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-[#FF5A26] text-3xl font-extrabold shadow-2xl">
+            {getInitials(activeIncoming.sender.fullName)}
+          </div>
+        </div>
+
+        <div className="space-y-1.5 max-w-sm">
+          <h2 className="text-3xl font-extrabold tracking-tight">
+            {activeIncoming.sender.fullName}
+          </h2>
+          {activeIncoming.sender.username && (
+            <p className="font-mono text-sm font-semibold text-rose-200">
+              @{activeIncoming.sender.username}
+            </p>
+          )}
+          <p className="font-mono text-xs text-zinc-300 pt-1">
+            GPS: {activeIncoming.lat.toFixed(4)}, {activeIncoming.lng.toFixed(4)}
+          </p>
+          {activeIncoming.ride && (
+            <div className="mt-2 rounded-2xl border border-white/15 bg-black/30 px-4 py-2.5 text-xs text-zinc-200 space-y-0.5">
+              <p className="font-bold">
+                {activeIncoming.ride.originLabel.split(",")[0]} →{" "}
+                {activeIncoming.ride.destLabel.split(",")[0]}
+              </p>
+              {activeIncoming.ride.vehicleModel && (
+                <p className="font-mono text-[11px] text-zinc-400">
+                  {activeIncoming.ride.vehicleModel}
+                  {activeIncoming.ride.vehiclePlate
+                    ? ` · ${activeIncoming.ride.vehiclePlate}`
+                    : ""}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {audioBlocked && (
+          <button
+            type="button"
+            onClick={() => void handleUnmuteTap()}
+            className="btn-press inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-200"
+          >
+            <Volume2 className="h-4 w-4" />
+            Tap to Unmute Ringtone
+          </button>
+        )}
+      </div>
+
+      {/* Bottom Dual 64px Call Action Buttons */}
+      <div className="mx-auto flex w-full max-w-xs items-center justify-between pb-4">
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={handleMuteDismiss}
+            aria-label="Mute and minimize SOS alert"
+            className="btn-press flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-zinc-800/90 text-white shadow-lg hover:bg-zinc-700"
+          >
+            <VolumeX className="h-7 w-7" />
+          </button>
+          <span className="text-xs font-semibold text-zinc-300">Mute</span>
+        </div>
+
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            disabled={acking}
+            onClick={() => void handleAcknowledgeAndLocate()}
+            aria-label="Acknowledge SOS and view location"
+            className="btn-press relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl hover:bg-emerald-400 disabled:opacity-60"
+          >
+            <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-40" />
+            <PhoneCall className="relative h-7 w-7" />
+          </button>
+          <span className="text-xs font-bold text-emerald-300">
+            {acking ? "Connecting…" : "Acknowledge & Locate"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -17,14 +17,18 @@ import {
   Lock,
   Phone,
   Save,
+  Search,
   ShieldAlert,
   Star,
+  Trash2,
   Upload,
+  UserPlus,
 } from "lucide-react";
 
 interface ProfileUser {
   id: string;
   email: string;
+  username: string | null;
   fullName: string;
   collegeIdNumber: string | null;
   gender: "MALE" | "FEMALE" | "OTHER";
@@ -43,6 +47,25 @@ interface ProfileUser {
   emergencyContactPhone: string | null;
 }
 
+interface TrustedContactItem {
+  id: string;
+  relationLabel: string;
+  status: "ACTIVE" | "PENDING";
+  contactUser: {
+    id: string;
+    username: string | null;
+    fullName: string;
+    idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  };
+}
+
+interface SearchStudentResult {
+  id: string;
+  username: string | null;
+  fullName: string;
+  idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+}
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "ST";
@@ -58,6 +81,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [collegeIdNumber, setCollegeIdNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [showPhonePrivacy, setShowPhonePrivacy] = useState(false);
@@ -68,6 +92,16 @@ export default function ProfilePage() {
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+
+  // Trusted @username SOS contacts
+  const [trustedContacts, setTrustedContacts] = useState<TrustedContactItem[]>(
+    []
+  );
+  const [contactSearch, setContactSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchStudentResult[]>([]);
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactFeedback, setContactFeedback] = useState<string | null>(null);
+
   const [pendingIdUpload, setPendingIdUpload] = useState<string | null>(null);
   const [selectedFileMeta, setSelectedFileMeta] = useState<{
     name: string;
@@ -79,7 +113,10 @@ export default function ProfilePage() {
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const res = await fetch("/api/profile", { cache: "no-store" });
+        const [res, contactsRes] = await Promise.all([
+          fetch("/api/profile", { cache: "no-store" }),
+          fetch("/api/contacts", { cache: "no-store" }),
+        ]);
         if (cancelled) return;
         if (!res.ok) {
           setError("Please sign in to view your profile.");
@@ -89,6 +126,7 @@ export default function ProfilePage() {
         const u = data.user;
         setUser(u);
         setFullName(u.fullName);
+        setUsername(u.username ?? "");
         setCollegeIdNumber(u.collegeIdNumber ?? "");
         setPhone(u.phone ?? "");
         setShowPhonePrivacy(u.showPhonePrivacy);
@@ -97,6 +135,12 @@ export default function ProfilePage() {
         setVehiclePlate(u.vehiclePlate ?? "");
         setEmergencyContactName(u.emergencyContactName ?? "");
         setEmergencyContactPhone(u.emergencyContactPhone ?? "");
+        if (contactsRes.ok) {
+          const cData = (await contactsRes.json()) as {
+            contacts: TrustedContactItem[];
+          };
+          setTrustedContacts(cData.contacts ?? []);
+        }
       } catch {
         if (!cancelled) setError("Unable to load profile.");
       } finally {
@@ -108,6 +152,80 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const q = contactSearch.trim().replace(/^@+/, "");
+    if (q.length < 1) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/users/search?q=${encodeURIComponent(q)}`,
+          { cache: "no-store" }
+        );
+        if (!cancelled && res.ok) {
+          const data = (await res.json()) as { users?: SearchStudentResult[] };
+          setSearchResults(data.users ?? []);
+        }
+      } catch {
+        // Ignore transient errors
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [contactSearch]);
+
+  const visibleSearchResults =
+    contactSearch.trim().replace(/^@+/, "").length >= 1 ? searchResults : [];
+
+  async function handleAddTrustedContact(targetUsername: string): Promise<void> {
+    setContactBusy(true);
+    setContactFeedback(null);
+    try {
+      const res = await fetch("/api/contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: targetUsername }),
+      });
+      const data = (await res.json()) as {
+        contact?: TrustedContactItem;
+        error?: string;
+      };
+      if (!res.ok || !data.contact) {
+        setContactFeedback(data.error ?? "Could not add contact.");
+        return;
+      }
+      const added = data.contact;
+      setTrustedContacts((prev) => [...prev, added]);
+      setContactSearch("");
+      setSearchResults([]);
+      setContactFeedback(
+        `Added @${added.contactUser.username ?? targetUsername} to SOS contacts.`
+      );
+    } finally {
+      setContactBusy(false);
+    }
+  }
+
+  async function handleRemoveTrustedContact(contactId: string): Promise<void> {
+    setContactBusy(true);
+    setContactFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/contacts?id=${encodeURIComponent(contactId)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        setTrustedContacts((prev) => prev.filter((c) => c.id !== contactId));
+      }
+    } finally {
+      setContactBusy(false);
+    }
+  }
 
   function handleIdFileChange(e: ChangeEvent<HTMLInputElement>): void {
     const file = e.target.files?.[0];
@@ -147,6 +265,7 @@ export default function ProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName,
+          ...(username.trim() ? { username: username.trim() } : {}),
           collegeIdNumber: collegeIdNumber || null,
           phone: phone || null,
           showPhonePrivacy,
@@ -238,7 +357,14 @@ export default function ProfilePage() {
               </div>
 
               <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                {user.email} · {user.gender}
+                {user.username ? (
+                  <span className="font-mono font-bold text-[var(--text-ink)]">
+                    @{user.username}
+                  </span>
+                ) : (
+                  <span>Set a @username below</span>
+                )}{" "}
+                · {user.email} · {user.gender}
               </p>
             </div>
           </div>
@@ -290,6 +416,30 @@ export default function ProfilePage() {
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Campus Username
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[var(--text-muted)]">
+                  @
+                </span>
+                <input
+                  type="text"
+                  minLength={3}
+                  maxLength={20}
+                  value={username}
+                  onChange={(e) =>
+                    setUsername(
+                      e.target.value.replace(/[^a-zA-Z0-9_]/g, "").toLowerCase()
+                    )
+                  }
+                  placeholder="your_handle"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-8 pr-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -393,38 +543,163 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {/* Emergency Contact */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
-          <h2 className="font-bold text-base flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-rose-500" />
-            Emergency Contact
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Contact Name
-              </label>
-              <input
-                type="text"
-                value={emergencyContactName}
-                onChange={(e) => setEmergencyContactName(e.target.value)}
-                placeholder="Parent / Guardian Name"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-              />
+        {/* Emergency Contacts (@username SOS Calling + Fallback Phone) */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-rose-500" />
+                Trusted SOS Contacts
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Add up to 3 verified students by @username to ring them
+                instantly during an SOS.
+              </p>
             </div>
+            <span className="font-mono text-xs font-bold text-[var(--text-muted)]">
+              {trustedContacts.length}/3 added
+            </span>
+          </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Emergency Phone
-              </label>
-              <input
-                type="tel"
-                value={emergencyContactPhone}
-                onChange={(e) => setEmergencyContactPhone(e.target.value)}
-                placeholder="+91 98450 99999"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-              />
+          {/* Search & Add by @username */}
+          {trustedContacts.length < 3 && (
+            <div className="relative space-y-2">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
+                  <input
+                    type="text"
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                    placeholder="Search student by @username (e.g., ananya)"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-10 pr-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  />
+                </div>
+                {contactSearch.trim().length >= 3 && (
+                  <button
+                    type="button"
+                    disabled={contactBusy}
+                    onClick={() => void handleAddTrustedContact(contactSearch)}
+                    className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-ink)] px-4 py-2.5 text-xs font-bold text-[var(--bg-surface)] disabled:opacity-50"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Add
+                  </button>
+                )}
+              </div>
+
+              {visibleSearchResults.length > 0 && (
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] shadow-md">
+                  {visibleSearchResults.map((candidate) => {
+                    const alreadyAdded = trustedContacts.some(
+                      (c) => c.contactUser.id === candidate.id
+                    );
+                    return (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        disabled={alreadyAdded || contactBusy}
+                        onClick={() =>
+                          candidate.username &&
+                          void handleAddTrustedContact(candidate.username)
+                        }
+                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">{candidate.fullName}</span>
+                          {candidate.idVerificationStatus === "APPROVED" && (
+                            <BadgeCheck className="h-3.5 w-3.5 text-[var(--verified-green)]" />
+                          )}
+                          {candidate.username && (
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                              @{candidate.username}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-bold text-[var(--accent-signal)]">
+                          {alreadyAdded ? "Added" : "+ Add"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {contactFeedback && (
+            <p className="text-xs font-semibold text-[var(--accent-signal)]">
+              {contactFeedback}
+            </p>
+          )}
+
+          {/* Active Trusted Contacts List */}
+          {trustedContacts.length > 0 && (
+            <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40">
+              {trustedContacts.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold flex items-center gap-1.5">
+                      {item.contactUser.fullName}
+                      {item.contactUser.idVerificationStatus === "APPROVED" && (
+                        <BadgeCheck className="h-3.5 w-3.5 text-[var(--verified-green)]" />
+                      )}
+                    </p>
+                    <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {item.contactUser.username
+                        ? `@${item.contactUser.username}`
+                        : "Student"}{" "}
+                      · {item.relationLabel}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={contactBusy}
+                    onClick={() => void handleRemoveTrustedContact(item.id)}
+                    aria-label={`Remove ${item.contactUser.fullName}`}
+                    className="btn-press rounded-lg p-2 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Fallback Guardian Phone */}
+          <div className="border-t border-dashed border-[var(--border-subtle)] pt-4 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Fallback Guardian Phone
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Contact Name
+                </label>
+                <input
+                  type="text"
+                  value={emergencyContactName}
+                  onChange={(e) => setEmergencyContactName(e.target.value)}
+                  placeholder="Parent / Guardian Name"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Emergency Phone
+                </label>
+                <input
+                  type="tel"
+                  value={emergencyContactPhone}
+                  onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                  placeholder="+91 98450 99999"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                />
+              </div>
             </div>
           </div>
         </section>

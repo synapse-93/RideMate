@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, SAFE_USER_SELECT } from "@/lib/auth";
+import { normalizeUsername, USERNAME_REGEX } from "@/lib/username";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,14 @@ function isWithinMaxBase64Bytes(dataUrl: string, maxBytes: number): boolean {
 
 const profilePatchSchema = z.object({
   fullName: z.string().trim().min(2).max(80).optional(),
+  username: z
+    .string()
+    .transform(normalizeUsername)
+    .refine(
+      (val) => USERNAME_REGEX.test(val),
+      "Username must be 3–20 lowercase letters, numbers, or underscores"
+    )
+    .optional(),
   collegeIdNumber: z.string().trim().max(40).nullable().optional(),
   phone: z.string().trim().max(24).nullable().optional(),
   showPhonePrivacy: z.boolean().optional(),
@@ -66,10 +75,25 @@ export async function PATCH(request: Request) {
     }
 
     const data = parsed.data;
+
+    if (data.username !== undefined && data.username !== current.username) {
+      const taken = await prisma.user.findUnique({
+        where: { username: data.username },
+        select: { id: true },
+      });
+      if (taken && taken.id !== current.id) {
+        return NextResponse.json(
+          { error: `Username @${data.username} is already taken.` },
+          { status: 409 }
+        );
+      }
+    }
+
     const updated = await prisma.user.update({
       where: { id: current.id },
       data: {
         ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+        ...(data.username !== undefined ? { username: data.username } : {}),
         ...(data.collegeIdNumber !== undefined
           ? { collegeIdNumber: data.collegeIdNumber }
           : {}),

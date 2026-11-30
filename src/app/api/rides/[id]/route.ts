@@ -79,10 +79,23 @@ export async function GET(
             user: {
               select: {
                 id: true,
+                username: true,
                 fullName: true,
                 emergencyContactName: true,
                 emergencyContactPhone: true,
               },
+            },
+            deliveries: {
+              include: {
+                recipient: {
+                  select: {
+                    id: true,
+                    username: true,
+                    fullName: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: "asc" },
             },
           },
           orderBy: { createdAt: "desc" },

@@ -515,7 +515,7 @@ export default function OfferRidePage() {
             dest={dest}
             polyline={activePolyline}
             onMapClick={handleMapClick}
-            heightClassName="h-[360px] sm:h-[460px] lg:h-[560px]"
+            heightClassName="h-[36dvh] min-h-[260px] lg:h-[560px]"
           />
         </div>
       </div>

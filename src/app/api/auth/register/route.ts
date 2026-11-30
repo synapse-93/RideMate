@@ -8,9 +8,17 @@ import {
   isAllowedCollegeEmail,
   SAFE_USER_SELECT,
 } from "@/lib/auth";
+import { normalizeUsername, USERNAME_REGEX } from "@/lib/username";
 
 const registerSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
+  username: z
+    .string()
+    .transform(normalizeUsername)
+    .refine(
+      (val) => USERNAME_REGEX.test(val),
+      "Username must be 3–20 lowercase letters, numbers, or underscores"
+    ),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -33,6 +41,8 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
+    const username = parsed.data.username;
+
     if (!isAllowedCollegeEmail(email)) {
       const allowed = getAllowedCollegeDomains().join(", ");
       return NextResponse.json(
@@ -43,10 +53,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
+    const [existingEmail, existingUsername] = await Promise.all([
+      prisma.user.findUnique({ where: { email } }),
+      prisma.user.findUnique({ where: { username } }),
+    ]);
+
+    if (existingEmail) {
       return NextResponse.json(
         { error: "An account with this college email already exists." },
+        { status: 409 }
+      );
+    }
+
+    if (existingUsername) {
+      return NextResponse.json(
+        { error: `Username @${username} is already taken. Try another.` },
         { status: 409 }
       );
     }
@@ -58,6 +79,7 @@ export async function POST(request: Request) {
     const user = await prisma.user.create({
       data: {
         email,
+        username,
         passwordHash,
         fullName: parsed.data.fullName,
         gender: parsed.data.gender,
@@ -75,7 +97,7 @@ export async function POST(request: Request) {
         user,
         demoOtp: otpCode,
         message:
-          "Account created! Enter the 6-digit demo OTP shown below to verify your college email.",
+          "Account created! Enter the 6-digit verification code shown below to verify your college email.",
       },
       { status: 201 }
     );

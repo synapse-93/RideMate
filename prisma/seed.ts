@@ -5,6 +5,7 @@ import {
   IdVerificationStatus,
   RideStatus,
   Role,
+  TrustedContactStatus,
   VehicleType,
 } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -46,10 +47,11 @@ function hoursFromNow(hours: number): Date {
 async function main(): Promise<void> {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
-  // 1. Seed 5 Demo Accounts (1 Admin, 2 Verified Drivers, 2 Passengers)
+  // 1. Seed 5 Demo Accounts with @usernames (1 Admin, 2 Verified Drivers, 2 Passengers)
   const admin = await prisma.user.upsert({
     where: { email: "admin@rvce.edu.in" },
     update: {
+      username: "admin",
       fullName: "Campus Admin",
       role: Role.ADMIN,
       emailVerified: true,
@@ -57,6 +59,7 @@ async function main(): Promise<void> {
     },
     create: {
       email: "admin@rvce.edu.in",
+      username: "admin",
       passwordHash,
       fullName: "Campus Admin",
       collegeIdNumber: "RVCE-ADMIN-01",
@@ -75,6 +78,7 @@ async function main(): Promise<void> {
   const driverMale = await prisma.user.upsert({
     where: { email: "aarav.driver@rvce.edu.in" },
     update: {
+      username: "aarav",
       fullName: "Aarav Sharma",
       emailVerified: true,
       idVerificationStatus: IdVerificationStatus.APPROVED,
@@ -86,6 +90,7 @@ async function main(): Promise<void> {
     },
     create: {
       email: "aarav.driver@rvce.edu.in",
+      username: "aarav",
       passwordHash,
       fullName: "Aarav Sharma",
       collegeIdNumber: "1RV22CS014",
@@ -108,6 +113,7 @@ async function main(): Promise<void> {
   const driverFemale = await prisma.user.upsert({
     where: { email: "priya.driver@rvce.edu.in" },
     update: {
+      username: "priya",
       fullName: "Priya Nair",
       emailVerified: true,
       idVerificationStatus: IdVerificationStatus.APPROVED,
@@ -119,6 +125,7 @@ async function main(): Promise<void> {
     },
     create: {
       email: "priya.driver@rvce.edu.in",
+      username: "priya",
       passwordHash,
       fullName: "Priya Nair",
       collegeIdNumber: "1RV22EC042",
@@ -141,6 +148,7 @@ async function main(): Promise<void> {
   const passengerFemale = await prisma.user.upsert({
     where: { email: "ananya.student@college.edu.in" },
     update: {
+      username: "ananya",
       fullName: "Ananya Rao",
       emailVerified: true,
       idVerificationStatus: IdVerificationStatus.APPROVED,
@@ -149,6 +157,7 @@ async function main(): Promise<void> {
     },
     create: {
       email: "ananya.student@college.edu.in",
+      username: "ananya",
       passwordHash,
       fullName: "Ananya Rao",
       collegeIdNumber: "1CL23IS027",
@@ -169,11 +178,13 @@ async function main(): Promise<void> {
   const passengerMale = await prisma.user.upsert({
     where: { email: "rohan.student@college.edu.in" },
     update: {
+      username: "rohan",
       fullName: "Rohan Kulkarni",
       emailVerified: true,
     },
     create: {
       email: "rohan.student@college.edu.in",
+      username: "rohan",
       passwordHash,
       fullName: "Rohan Kulkarni",
       collegeIdNumber: "1CL22CS089",
@@ -192,7 +203,56 @@ async function main(): Promise<void> {
     },
   });
 
-  // 2. Seed 4 Realistic Bengaluru Campus-Corridor Rides
+  // 2. Seed Bidirectional TrustedContact Pairs (@priya <-> @ananya, @aarav <-> @rohan)
+  const contactPairs: Array<{
+    userId: string;
+    contactUserId: string;
+    relationLabel: string;
+  }> = [
+    {
+      userId: driverFemale.id,
+      contactUserId: passengerFemale.id,
+      relationLabel: "Campus Buddy",
+    },
+    {
+      userId: passengerFemale.id,
+      contactUserId: driverFemale.id,
+      relationLabel: "Campus Buddy",
+    },
+    {
+      userId: driverMale.id,
+      contactUserId: passengerMale.id,
+      relationLabel: "Hostel Mate",
+    },
+    {
+      userId: passengerMale.id,
+      contactUserId: driverMale.id,
+      relationLabel: "Hostel Mate",
+    },
+  ];
+
+  for (const pair of contactPairs) {
+    await prisma.trustedContact.upsert({
+      where: {
+        userId_contactUserId: {
+          userId: pair.userId,
+          contactUserId: pair.contactUserId,
+        },
+      },
+      update: {
+        relationLabel: pair.relationLabel,
+        status: TrustedContactStatus.ACTIVE,
+      },
+      create: {
+        userId: pair.userId,
+        contactUserId: pair.contactUserId,
+        relationLabel: pair.relationLabel,
+        status: TrustedContactStatus.ACTIVE,
+      },
+    });
+  }
+
+  // 3. Seed 4 Realistic Bengaluru Campus-Corridor Rides
   interface SeedRideSpec {
     id: string;
     driverId: string;
@@ -284,7 +344,6 @@ async function main(): Promise<void> {
   for (const spec of rideSpecs) {
     const origin = spec.waypoints[0];
     const dest = spec.waypoints[spec.waypoints.length - 1];
-    // Multiply straight segment polyline length slightly (1.18x) to mirror actual Bengaluru road distance
     const distanceKm = roundKm(polylineLengthKm(spec.waypoints) * 1.18);
     const estimatedDurationMin = estimateDurationMin(distanceKm, 24);
     const cost = estimateFuelSplit(distanceKm, spec.vehicleType, spec.seatsTotal);
@@ -332,7 +391,7 @@ async function main(): Promise<void> {
 
   console.log("RideMate seed completed successfully!");
   console.log(
-    `Seeded 5 users (admin: ${admin.email}, drivers: ${driverMale.email}, ${driverFemale.email}, passengers: ${passengerFemale.email}, ${passengerMale.email}) and ${rideSpecs.length} Bengaluru campus rides.`
+    `Seeded 5 users (@admin: ${admin.email}, @aarav: ${driverMale.email}, @priya: ${driverFemale.email}, @ananya: ${passengerFemale.email}, @rohan: ${passengerMale.email}), 4 TrustedContact links, and ${rideSpecs.length} Bengaluru campus rides.`
   );
   console.log(`Demo password for all accounts: ${DEMO_PASSWORD}`);
 }

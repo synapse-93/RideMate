@@ -56,9 +56,36 @@ enum ReportStatus {
   DISMISSED
 }
 
+enum TrustedContactStatus {
+  ACTIVE
+  PENDING
+}
+
+enum SosStatus {
+  ACTIVE
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum AlertChannel {
+  IN_APP
+  PUSH
+}
+
+enum AlertDeliveryStatus {
+  SENT
+  ACKNOWLEDGED
+}
+
+enum DevicePlatform {
+  ANDROID
+  WEB
+}
+
 model User {
   id                    String               @id @default(cuid())
   email                 String               @unique
+  username              String?              @unique
   passwordHash          String
   fullName              String
   collegeIdNumber       String?
@@ -81,20 +108,41 @@ model User {
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
 
-  ridesOffered     Ride[]         @relation("DriverRides")
-  rideRequests     RideRequest[]  @relation("PassengerRequests")
-  sentMessages     Message[]      @relation("SentMessages")
-  receivedMessages Message[]      @relation("ReceivedMessages")
-  authoredReviews  Review[]       @relation("AuthoredReviews")
-  receivedReviews  Review[]       @relation("ReceivedReviews")
-  filedReports     Report[]       @relation("FiledReports")
-  reportsAgainst   Report[]       @relation("ReportsAgainst")
+  ridesOffered     Ride[]             @relation("DriverRides")
+  rideRequests     RideRequest[]      @relation("PassengerRequests")
+  sentMessages     Message[]          @relation("SentMessages")
+  receivedMessages Message[]          @relation("ReceivedMessages")
+  authoredReviews  Review[]           @relation("AuthoredReviews")
+  receivedReviews  Review[]           @relation("ReceivedReviews")
+  filedReports     Report[]           @relation("FiledReports")
+  reportsAgainst   Report[]           @relation("ReportsAgainst")
   sosEvents        SosEvent[]
+  sosDeliveries    SosAlertDelivery[]
+  trustedContacts  TrustedContact[]   @relation("TrustedOwner")
+  trustedBy        TrustedContact[]   @relation("TrustedTarget")
+  deviceTokens     DeviceToken[]
   notifications    Notification[]
 
   @@index([email])
+  @@index([username])
   @@index([idVerificationStatus])
   @@index([role])
+}
+
+model TrustedContact {
+  id            String               @id @default(cuid())
+  userId        String
+  contactUserId String
+  relationLabel String               @default("Emergency Contact")
+  status        TrustedContactStatus @default(ACTIVE)
+  createdAt     DateTime             @default(now())
+
+  user        User @relation("TrustedOwner", fields: [userId], references: [id], onDelete: Cascade)
+  contactUser User @relation("TrustedTarget", fields: [contactUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contactUserId])
+  @@index([userId])
+  @@index([contactUserId])
 }
 
 model Ride {
@@ -206,19 +254,52 @@ model Report {
 }
 
 model SosEvent {
-  id        String   @id @default(cuid())
-  rideId    String
-  userId    String
-  lat       Float
-  lng       Float
-  note      String?
-  resolved  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id             String    @id @default(cuid())
+  rideId         String?
+  userId         String
+  lat            Float
+  lng            Float
+  accuracyMeters Float?
+  note           String?
+  status         SosStatus @default(ACTIVE)
+  resolved       Boolean   @default(false)
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
 
-  ride Ride @relation(fields: [rideId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ride       Ride?              @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries SosAlertDelivery[]
 
   @@index([rideId, createdAt])
+  @@index([userId])
+  @@index([status, createdAt])
+}
+
+model SosAlertDelivery {
+  id             String              @id @default(cuid())
+  sosEventId     String
+  recipientId    String
+  channel        AlertChannel        @default(IN_APP)
+  status         AlertDeliveryStatus @default(SENT)
+  acknowledgedAt DateTime?
+  createdAt      DateTime            @default(now())
+
+  sosEvent  SosEvent @relation(fields: [sosEventId], references: [id], onDelete: Cascade)
+  recipient User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([sosEventId, recipientId])
+  @@index([recipientId, status])
+}
+
+model DeviceToken {
+  id        String         @id @default(cuid())
+  userId    String
+  token     String         @unique
+  platform  DevicePlatform @default(ANDROID)
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
