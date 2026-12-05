@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   BadgeCheck,
+  Bell,
   Car,
   CheckCircle2,
   Clock,
@@ -18,17 +19,20 @@ import {
   ImagePlus,
   Lock,
   LogOut,
-  Phone,
   Save,
   Search,
   ShieldAlert,
   ShieldCheck,
   Star,
   Trash2,
-  Upload,
   UserPlus,
 } from "lucide-react";
 import { getInitials } from "@/lib/format";
+import {
+  getLocationPermissionState,
+  getNotificationPermissionState,
+  type PermissionStatusValue,
+} from "@/lib/notificationsClient";
 
 interface ProfileUser {
   id: string;
@@ -64,13 +68,6 @@ interface TrustedContactItem {
   };
 }
 
-interface SearchStudentResult {
-  id: string;
-  username: string | null;
-  fullName: string;
-  idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
-}
-
 interface ReverseTrustedItem {
   id: string;
   relationLabel: string;
@@ -82,8 +79,16 @@ interface ReverseTrustedItem {
   };
 }
 
+interface SearchStudentResult {
+  id: string;
+  username: string | null;
+  fullName: string;
+  idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+}
+
 export default function ProfilePage() {
   const router = useRouter();
+  const [tab, setTab] = useState<"ACCOUNT" | "SAFETY" | "VEHICLE">("ACCOUNT");
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,6 +117,9 @@ export default function ProfilePage() {
   const [contactBusy, setContactBusy] = useState(false);
   const [contactFeedback, setContactFeedback] = useState<string | null>(null);
 
+  const [locPerm, setLocPerm] = useState<PermissionStatusValue>("prompt");
+  const [notifPerm, setNotifPerm] = useState<PermissionStatusValue>("prompt");
+
   const [pendingIdUpload, setPendingIdUpload] = useState<string | null>(null);
   const [selectedFileMeta, setSelectedFileMeta] = useState<{
     name: string;
@@ -123,11 +131,20 @@ export default function ProfilePage() {
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const [res, contactsRes] = await Promise.all([
+        const [res, contactsRes, locState] = await Promise.all([
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/contacts", { cache: "no-store" }),
+          getLocationPermissionState(),
         ]);
         if (cancelled) return;
+        if (
+          typeof window !== "undefined" &&
+          window.location.hash === "#sos-circle"
+        ) {
+          setTab("SAFETY");
+        }
+        setLocPerm(locState);
+        setNotifPerm(getNotificationPermissionState());
         if (!res.ok) {
           setError("Please sign in to view your profile.");
           return;
@@ -340,93 +357,91 @@ export default function ProfilePage() {
   const previewImage = pendingIdUpload ?? user.idCardUrl;
 
   return (
-    <div className="space-y-4 card-enter">
-      {/* Compact Digital Campus Pass Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--bg-surface)] via-[var(--bg-surface)] to-[#FF5A26]/[0.08] p-4 shadow-xs space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--text-ink)] text-base font-extrabold text-[var(--bg-surface)] shadow-xs">
-              {getInitials(user.fullName)}
-            </div>
-
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--accent-signal)]">
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  Campus Pass
-                </span>
-                {user.collegeIdNumber && (
-                  <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text-ink)]">
-                    {user.collegeIdNumber}
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-xl font-extrabold tracking-[-0.03em] truncate">
+    <div className="space-y-5 card-enter">
+      {/* Compact Digital Campus Pass Summary */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--text-ink)] text-base font-extrabold text-[var(--bg-surface)]">
+            {getInitials(user.fullName)}
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-base font-extrabold tracking-tight truncate">
                 {user.fullName}
               </h1>
-              <p className="text-xs text-[var(--text-muted)] truncate">
-                {user.username ? (
-                  <span className="font-mono font-bold text-[var(--text-ink)]">
-                    @{user.username}
-                  </span>
-                ) : (
-                  <span>Set @username</span>
-                )}{" "}
-                · {user.gender}
-              </p>
+              {user.idVerificationStatus === "APPROVED" && (
+                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--verified-green)]" />
+              )}
+              {user.idVerificationStatus === "PENDING" && (
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              )}
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-2.5 py-1.5">
-            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-            <span className="font-mono text-xs font-bold">
-              {user.totalRatings > 0 ? user.avgRating.toFixed(1) : "New"}
-            </span>
+            <p className="text-xs text-[var(--text-muted)] truncate">
+              {user.username ? `@${user.username}` : "No @username"} ·{" "}
+              {user.email}
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {user.idVerificationStatus === "APPROVED" && (
-            <span className="shimmer-badge inline-flex items-center gap-1 rounded-full bg-[var(--verified-green)]/14 px-2.5 py-0.5 text-[11px] font-bold text-[var(--verified-green)] border border-[var(--verified-green)]/25">
-              <BadgeCheck className="h-3.5 w-3.5" />
-              Verified Student
-            </span>
-          )}
-          {user.idVerificationStatus === "PENDING" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-              <Clock className="h-3.5 w-3.5" />
-              ID Pending Review
-            </span>
-          )}
-          <span className="text-[11px] text-[var(--text-muted)] truncate">
-            {user.email}
-          </span>
+        <div className="flex shrink-0 items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-xs font-bold">
+          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+          {user.totalRatings > 0 ? user.avgRating.toFixed(1) : "New"}
         </div>
       </div>
 
+      {/* 3-Tab Profile Switcher (Keeps screen unstacked) */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+        <button
+          type="button"
+          onClick={() => setTab("ACCOUNT")}
+          className={`btn-press min-h-[38px] rounded-lg text-xs font-bold ${
+            tab === "ACCOUNT"
+              ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
+              : "text-[var(--text-muted)]"
+          }`}
+        >
+          Account
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("SAFETY")}
+          className={`btn-press min-h-[38px] rounded-lg text-xs font-bold ${
+            tab === "SAFETY"
+              ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
+              : "text-[var(--text-muted)]"
+          }`}
+        >
+          Safety SOS
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("VEHICLE")}
+          className={`btn-press min-h-[38px] rounded-lg text-xs font-bold ${
+            tab === "VEHICLE"
+              ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
+              : "text-[var(--text-muted)]"
+          }`}
+        >
+          Vehicle
+        </button>
+      </div>
+
       {message && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-3 text-xs font-semibold text-[var(--verified-green)]">
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-2.5 text-xs font-semibold text-[var(--verified-green)]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{message}</span>
         </div>
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-3 text-xs font-medium text-rose-700 dark:text-rose-300">
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-4">
-        {/* Student Info & Phone Privacy */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5">
-          <h2 className="font-bold text-sm flex items-center gap-2">
-            <Phone className="h-4 w-4 text-[var(--accent-signal)]" />
-            Student Info &amp; Privacy
-          </h2>
-
-          <div className="space-y-3">
+        {tab === "ACCOUNT" && (
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Full Name
@@ -442,7 +457,7 @@ export default function ProfilePage() {
 
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Campus Username
+                Campus Username (for SOS alerts)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[var(--text-muted)]">
@@ -469,7 +484,7 @@ export default function ProfilePage() {
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  College ID / USN
+                  USN / College ID
                 </label>
                 <input
                   type="text"
@@ -496,14 +511,14 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <label className="flex min-h-[52px] items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 px-3.5 py-2.5 cursor-pointer">
-              <div className="space-y-0.5 pr-3">
+            <label className="flex min-h-[48px] items-center justify-between rounded-xl bg-[var(--bg-subtle)]/50 px-3.5 py-2.5 cursor-pointer">
+              <div className="pr-3">
                 <p className="text-xs font-bold flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                   Share phone with co-riders
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Keep off to stay chat-only
+                  Off = chat-only coordination
                 </p>
               </div>
               <input
@@ -513,17 +528,264 @@ export default function ProfilePage() {
                 className="h-5 w-5 accent-[#FF5A26] cursor-pointer"
               />
             </label>
+
+            <div className="pt-1 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold flex items-center gap-1.5">
+                  <GraduationCap className="h-4 w-4 text-[var(--accent-signal)]" />
+                  College ID Photo
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                  {user.idVerificationStatus}
+                </span>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleIdFileChange}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="btn-press w-full rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-3 text-left"
+              >
+                <div className="flex items-center gap-3">
+                  {previewImage ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={previewImage}
+                      alt="College ID card"
+                      className="h-14 w-20 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover bg-[var(--bg-surface)]"
+                    />
+                  ) : (
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-signal)]">
+                      <ImagePlus className="h-5 w-5" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">
+                      {selectedFileMeta
+                        ? `${selectedFileMeta.name} (${selectedFileMeta.sizeKb} KB)`
+                        : previewImage
+                        ? "Tap to replace College ID"
+                        : "Upload College ID photo"}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      PNG/JPEG/WebP · max 500 KB
+                    </p>
+                  </div>
+                </div>
+              </button>
+            </div>
           </div>
-        </section>
+        )}
 
-        {/* Vehicle Details */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <h2 className="font-bold text-sm flex items-center gap-2">
-            <Car className="h-4 w-4 text-[var(--accent-signal)]" />
-            Vehicle Details
-          </h2>
+        {tab === "SAFETY" && (
+          <div id="sos-circle" className="space-y-4">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-bold text-sm flex items-center gap-1.5">
+                    <ShieldAlert className="h-4 w-4 text-rose-500" />
+                    Trusted @username SOS Circle
+                  </h2>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    Add up to 3 classmates by @username to ring in-app during SOS.
+                  </p>
+                </div>
+                <span className="font-mono text-xs font-bold text-[var(--text-muted)] shrink-0">
+                  {trustedContacts.length}/3
+                </span>
+              </div>
 
-          <div className="space-y-3">
+              {trustedContacts.length < 3 && (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
+                      <input
+                        type="text"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        value={contactSearch}
+                        onChange={(e) => setContactSearch(e.target.value)}
+                        placeholder="Search @username (e.g., ananya)"
+                        className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-9 pr-3 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                      />
+                    </div>
+                    {contactSearch.trim().length >= 3 && (
+                      <button
+                        type="button"
+                        disabled={contactBusy}
+                        onClick={() => void handleAddTrustedContact(contactSearch)}
+                        className="btn-press min-h-[44px] shrink-0 inline-flex items-center gap-1 rounded-xl bg-[var(--text-ink)] px-3.5 text-xs font-bold text-[var(--bg-surface)] disabled:opacity-50"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Add
+                      </button>
+                    )}
+                  </div>
+
+                  {visibleSearchResults.length > 0 && (
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] shadow-md">
+                      {visibleSearchResults.map((candidate) => {
+                        const alreadyAdded = trustedContacts.some(
+                          (c) => c.contactUser.id === candidate.id
+                        );
+                        return (
+                          <button
+                            key={candidate.id}
+                            type="button"
+                            disabled={alreadyAdded || contactBusy}
+                            onClick={() =>
+                              candidate.username &&
+                              void handleAddTrustedContact(candidate.username)
+                            }
+                            className="btn-press flex w-full min-h-[44px] items-center justify-between px-3.5 py-2 text-left text-xs disabled:opacity-50"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold truncate">
+                                {candidate.fullName}
+                              </span>
+                              {candidate.username && (
+                                <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+                                  @{candidate.username}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-bold text-[var(--accent-signal)] shrink-0">
+                              {alreadyAdded ? "Added" : "+ Add"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {contactFeedback && (
+                <p className="text-xs font-semibold text-[var(--accent-signal)]">
+                  {contactFeedback}
+                </p>
+              )}
+
+              {trustedContacts.length > 0 && (
+                <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40">
+                  {trustedContacts.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">
+                          {item.contactUser.fullName}
+                        </p>
+                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                          @{item.contactUser.username ?? "student"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={contactBusy}
+                        onClick={() => void handleRemoveTrustedContact(item.id)}
+                        aria-label={`Remove ${item.contactUser.fullName}`}
+                        className="btn-press flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] active:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {trustedBy.length > 0 && (
+                <div className="rounded-xl bg-[var(--verified-green)]/[0.07] p-3 space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--verified-green)] flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Students Who Trust You ({trustedBy.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {trustedBy.map((item) => (
+                      <span
+                        key={item.id}
+                        className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold"
+                      >
+                        {item.user.fullName.split(" ")[0]}{" "}
+                        {item.user.username ? `@${item.user.username}` : ""}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Guardian Name
+                  </label>
+                  <input
+                    type="text"
+                    value={emergencyContactName}
+                    onChange={(e) => setEmergencyContactName(e.target.value)}
+                    placeholder="Parent / Guardian"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Guardian Phone
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={emergencyContactPhone}
+                    onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                    placeholder="+91 98450..."
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 font-mono text-base outline-none focus:border-[var(--accent-signal)]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* App Permissions Checker Card */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]">
+                  <Bell className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">App Permissions</p>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    GPS: {locPerm} · Alerts: {notifPerm}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new Event("ridemate:open-permissions"))
+                }
+                className="btn-press min-h-[38px] shrink-0 rounded-xl bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-ink)]"
+              >
+                Review
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === "VEHICLE" && (
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5">
+            <h2 className="font-bold text-sm flex items-center gap-2">
+              <Car className="h-4 w-4 text-[var(--accent-signal)]" />
+              Vehicle Details
+            </h2>
+
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Vehicle Type
@@ -535,7 +797,7 @@ export default function ProfilePage() {
                     e.target.value as "TWO_WHEELER" | "CAR" | "NONE"
                   )
                 }
-                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)]"
               >
                 <option value="NONE">None (Rider only)</option>
                 <option value="CAR">Car</option>
@@ -543,296 +805,49 @@ export default function ProfilePage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Model &amp; Color
-                </label>
-                <input
-                  type="text"
-                  value={vehicleModel}
-                  onChange={(e) => setVehicleModel(e.target.value)}
-                  placeholder="Swift (White)"
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Model &amp; Color
+              </label>
+              <input
+                type="text"
+                value={vehicleModel}
+                onChange={(e) => setVehicleModel(e.target.value)}
+                placeholder="Maruti Swift (White)"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2 text-base outline-none focus:border-[var(--accent-signal)]"
+              />
+            </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  License Plate
-                </label>
-                <input
-                  type="text"
-                  autoCapitalize="characters"
-                  value={vehiclePlate}
-                  onChange={(e) => setVehiclePlate(e.target.value)}
-                  placeholder="KA-05-MN-4821"
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 font-mono text-base uppercase outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                License Plate
+              </label>
+              <input
+                type="text"
+                autoCapitalize="characters"
+                value={vehiclePlate}
+                onChange={(e) => setVehiclePlate(e.target.value)}
+                placeholder="KA-05-MN-4821"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2 font-mono text-base uppercase outline-none focus:border-[var(--accent-signal)]"
+              />
             </div>
           </div>
-        </section>
-
-        {/* Trusted @username SOS Contacts */}
-        <section
-          id="sos-circle"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="font-bold text-sm flex items-center gap-1.5">
-                <ShieldAlert className="h-4 w-4 text-rose-500" />
-                Trusted SOS Contacts
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                Up to 3 @username students rung instantly during an SOS.
-              </p>
-            </div>
-            <span className="font-mono text-xs font-bold text-[var(--text-muted)] shrink-0">
-              {trustedContacts.length}/3
-            </span>
-          </div>
-
-          {trustedContacts.length < 3 && (
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
-                  <input
-                    type="text"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    value={contactSearch}
-                    onChange={(e) => setContactSearch(e.target.value)}
-                    placeholder="Search @username (e.g., ananya)"
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-9 pr-3 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-                  />
-                </div>
-                {contactSearch.trim().length >= 3 && (
-                  <button
-                    type="button"
-                    disabled={contactBusy}
-                    onClick={() => void handleAddTrustedContact(contactSearch)}
-                    className="btn-press min-h-[44px] shrink-0 inline-flex items-center gap-1 rounded-xl bg-[var(--text-ink)] px-3.5 text-xs font-bold text-[var(--bg-surface)] disabled:opacity-50"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    Add
-                  </button>
-                )}
-              </div>
-
-              {visibleSearchResults.length > 0 && (
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] shadow-md">
-                  {visibleSearchResults.map((candidate) => {
-                    const alreadyAdded = trustedContacts.some(
-                      (c) => c.contactUser.id === candidate.id
-                    );
-                    return (
-                      <button
-                        key={candidate.id}
-                        type="button"
-                        disabled={alreadyAdded || contactBusy}
-                        onClick={() =>
-                          candidate.username &&
-                          void handleAddTrustedContact(candidate.username)
-                        }
-                        className="btn-press flex w-full min-h-[44px] items-center justify-between px-3.5 py-2 text-left text-xs disabled:opacity-50"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-bold truncate">
-                            {candidate.fullName}
-                          </span>
-                          {candidate.idVerificationStatus === "APPROVED" && (
-                            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
-                          )}
-                          {candidate.username && (
-                            <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
-                              @{candidate.username}
-                            </span>
-                          )}
-                        </div>
-                        <span className="font-bold text-[var(--accent-signal)] shrink-0">
-                          {alreadyAdded ? "Added" : "+ Add"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {contactFeedback && (
-            <p className="text-xs font-semibold text-[var(--accent-signal)]">
-              {contactFeedback}
-            </p>
-          )}
-
-          {trustedContacts.length > 0 && (
-            <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40">
-              {trustedContacts.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="font-bold flex items-center gap-1 truncate">
-                      {item.contactUser.fullName}
-                      {item.contactUser.idVerificationStatus === "APPROVED" && (
-                        <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
-                      )}
-                    </p>
-                    <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                      {item.contactUser.username
-                        ? `@${item.contactUser.username}`
-                        : "Student"}{" "}
-                      · {item.relationLabel}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={contactBusy}
-                    onClick={() => void handleRemoveTrustedContact(item.id)}
-                    aria-label={`Remove ${item.contactUser.fullName}`}
-                    className="btn-press flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] active:bg-rose-500/10 active:text-rose-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {trustedBy.length > 0 && (
-            <div className="rounded-xl border border-[var(--verified-green)]/25 bg-[var(--verified-green)]/[0.06] p-3 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--verified-green)] flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Students Who Trust You ({trustedBy.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {trustedBy.map((item) => (
-                  <span
-                    key={item.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--verified-green)]/25 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-ink)]"
-                  >
-                    {item.user.fullName.split(" ")[0]}
-                    {item.user.username && (
-                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                        @{item.user.username}
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Fallback Guardian Phone */}
-          <div className="border-t border-dashed border-[var(--border-subtle)] pt-3 space-y-2.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Fallback Guardian Phone
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Name
-                </label>
-                <input
-                  type="text"
-                  value={emergencyContactName}
-                  onChange={(e) => setEmergencyContactName(e.target.value)}
-                  placeholder="Guardian"
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={emergencyContactPhone}
-                  onChange={(e) => setEmergencyContactPhone(e.target.value)}
-                  placeholder="+91 98450..."
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* College ID Dropzone */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-bold text-sm flex items-center gap-1.5">
-              <Upload className="h-4 w-4 text-[var(--accent-signal)]" />
-              College ID Card
-            </h2>
-            <span className="font-mono text-[11px] font-bold uppercase text-[var(--text-muted)]">
-              {user.idVerificationStatus}
-            </span>
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handleIdFileChange}
-            className="hidden"
-          />
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="btn-press w-full rounded-2xl border-2 border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-4 text-left active:border-[var(--accent-signal)]"
-          >
-            <div className="flex items-center gap-3.5">
-              {previewImage ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={previewImage}
-                  alt="College ID card thumbnail"
-                  className="h-16 w-24 shrink-0 rounded-xl border border-[var(--border-subtle)] object-cover bg-[var(--bg-surface)]"
-                />
-              ) : (
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-signal)]">
-                  <ImagePlus className="h-5 w-5" />
-                </span>
-              )}
-
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-bold text-[var(--text-ink)] truncate">
-                  {selectedFileMeta
-                    ? `${selectedFileMeta.name} (${selectedFileMeta.sizeKb} KB)`
-                    : previewImage
-                    ? "Replace College ID photo"
-                    : "Upload College ID photo"}
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  PNG, JPEG, or WebP · max 500 KB
-                </p>
-              </div>
-            </div>
-          </button>
-        </section>
+        )}
 
         <button
           type="submit"
           disabled={saving}
-          className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-6 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
+          className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-6 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
-          {saving ? "Saving…" : "Save Profile"}
+          {saving ? "Saving…" : "Save Changes"}
         </button>
       </form>
 
       <button
         type="button"
         onClick={() => void handleLogout()}
-        className="btn-press flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/[0.06] px-6 text-xs font-bold text-rose-600 dark:text-rose-300"
+        className="btn-press flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-300"
       >
         <LogOut className="h-4 w-4" />
         Sign out of RideMate

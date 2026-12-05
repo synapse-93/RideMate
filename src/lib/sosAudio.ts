@@ -173,3 +173,46 @@ export async function playHornEasterEgg(): Promise<void> {
     // Ignore unsupported audio contexts
   }
 }
+
+/**
+ * Plays a crisp, pleasant two-note chime when a standard ride/message/SOS notification arrives.
+ */
+export async function playNotificationChime(urgent = false): Promise<void> {
+  const ctx = getOrCreateAudioContext();
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.vibrate === "function"
+  ) {
+    try {
+      navigator.vibrate(urgent ? [180, 90, 220] : [60]);
+    } catch {
+      // Ignore
+    }
+  }
+  if (!ctx) return;
+  try {
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
+    if (ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const notes = urgent ? [659.25, 880, 659.25] : [523.25, 659.25];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.11;
+      const stop = start + 0.14;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(urgent ? 0.14 : 0.09, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(stop);
+    });
+  } catch {
+    // Ignore
+  }
+}

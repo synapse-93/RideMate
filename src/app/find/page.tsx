@@ -13,11 +13,11 @@ import {
   ArrowUpDown,
   BadgeCheck,
   Car,
+  ChevronRight,
   Clock,
   Search,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
@@ -56,49 +56,6 @@ interface MatchedRideItem {
       totalRatings: number;
     };
   };
-}
-
-const WINDOW_OPTIONS = [
-  { value: 30, label: "±30m" },
-  { value: 60, label: "±1h" },
-  { value: 120, label: "±2h" },
-  { value: 360, label: "±6h" },
-] as const;
-
-function formatVehicleTag(
-  model: string | null,
-  vehicleType: "TWO_WHEELER" | "CAR" | "NONE"
-): string {
-  if (!model || !model.trim()) {
-    return vehicleType === "TWO_WHEELER" ? "Two-wheeler" : "Car";
-  }
-  const colorMatch = /\(([^)]+)\)/.exec(model);
-  const baseRaw = model
-    .replace(/\([^)]*\)/g, "")
-    .replace(
-      /^(Maruti Suzuki|Maruti|Honda|Hyundai|Tata|Mahindra|Toyota|Kia|Bajaj|TVS|Suzuki|Royal Enfield)\s+/i,
-      ""
-    )
-    .trim();
-  const base = baseRaw || model.trim();
-  const color = colorMatch?.[1]?.trim();
-
-  if (color && `${base} · ${color}`.length <= 16) {
-    return `${base} · ${color}`;
-  }
-  return base.length > 16 ? base.slice(0, 16).trim() : base;
-}
-
-function parseLocParam(
-  label: string | null,
-  latStr: string | null,
-  lngStr: string | null
-): SelectedLocation | null {
-  if (!label || !latStr || !lngStr) return null;
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { label, lat, lng };
 }
 
 interface MatchSearchParams {
@@ -141,6 +98,43 @@ async function fetchMatchesPayload(
   });
   const data = (await res.json()) as MatchSearchResponse;
   return { ok: res.ok, data };
+}
+
+const WINDOW_OPTIONS = [
+  { value: 30, label: "±30m" },
+  { value: 60, label: "±1h" },
+  { value: 120, label: "±2h" },
+  { value: 360, label: "±6h" },
+] as const;
+
+function formatVehicleTag(
+  model: string | null,
+  vehicleType: "TWO_WHEELER" | "CAR" | "NONE"
+): string {
+  if (!model || !model.trim()) {
+    return vehicleType === "TWO_WHEELER" ? "Two-wheeler" : "Car";
+  }
+  const baseRaw = model
+    .replace(/\([^)]*\)/g, "")
+    .replace(
+      /^(Maruti Suzuki|Maruti|Honda|Hyundai|Tata|Mahindra|Toyota|Kia|Bajaj|TVS|Suzuki|Royal Enfield)\s+/i,
+      ""
+    )
+    .trim();
+  const base = baseRaw || model.trim();
+  return base.length > 16 ? base.slice(0, 16).trim() : base;
+}
+
+function parseLocParam(
+  label: string | null,
+  latStr: string | null,
+  lngStr: string | null
+): SelectedLocation | null {
+  if (!label || !latStr || !lngStr) return null;
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { label, lat, lng };
 }
 
 function FindRideContent() {
@@ -250,14 +244,16 @@ function FindRideContent() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold tracking-[-0.03em]">
-            Find a Ride
+            Available Rides
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Peer student rides ranked by route &amp; pickup proximity.
+            {loading
+              ? "Searching nearby campus routes…"
+              : `${matches.length} ${matches.length === 1 ? "ride" : "rides"} ready to book`}
           </p>
         </div>
         {hasRouteFilter && (
@@ -277,10 +273,10 @@ function FindRideContent() {
         )}
       </div>
 
-      {/* Connected Mobile Search Bar */}
+      {/* Compact Route Filter Bar */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5 shadow-xs"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5 shadow-2xs"
       >
         <div className="relative space-y-2 pr-11">
           <div className="relative focus-within:z-30">
@@ -328,16 +324,15 @@ function FindRideContent() {
             type="button"
             onClick={() => setFiltersOpen(true)}
             aria-label="Open ride filters"
-            className={`btn-press relative inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${
+            className={`btn-press relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border ${
               activeFilterCount > 0
                 ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
-            Filters
             {activeFilterCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-signal)] px-1 text-[10px] font-bold text-white">
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-signal)] px-1 text-[10px] font-bold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -346,10 +341,10 @@ function FindRideContent() {
           <button
             type="submit"
             aria-label="Search rides"
-            className="btn-press inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white active:bg-[var(--accent-signal-hover)]"
+            className="btn-press inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-4 text-xs font-bold text-white active:bg-[var(--accent-signal-hover)]"
           >
             <Search className="h-4 w-4" />
-            Go
+            Search
           </button>
         </div>
       </form>
@@ -483,12 +478,13 @@ function FindRideContent() {
         </div>
       )}
 
+      {/* Calm, Scannable Ride List */}
       {loading ? (
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-48 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+              className="h-36 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
             />
           ))}
         </div>
@@ -507,87 +503,40 @@ function FindRideContent() {
           </p>
         </div>
       ) : (
-        <div className="space-y-3.5">
-          {matches.map(({ ride, pickupDistKm, timeDeltaMin }, idx) => {
-            const seatsTaken = Math.max(0, ride.seatsTotal - ride.seatsAvailable);
-            const autoSavings = Math.max(
-              0,
-              Math.round(ride.distanceKm * 15) - ride.costPerSeatInr
-            );
-            const proximityBadge = hasRouteFilter
-              ? pickupDistKm !== null && pickupDistKm <= 0.6
-                ? "Direct route"
-                : pickupDistKm !== null
-                ? `${pickupDistKm} km pickup`
-                : timeDeltaMin !== null
-                ? `${timeDeltaMin}m flex`
-                : "Route match"
-              : `${ride.seatsAvailable} ${
-                  ride.seatsAvailable === 1 ? "seat" : "seats"
-                } left`;
+        <div className="space-y-3">
+          {matches.map(({ ride, pickupDistKm }, idx) => {
+            const subInfo = [
+              new Date(ride.departureTime).toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+              `${ride.distanceKm} km`,
+              `${ride.seatsAvailable} ${ride.seatsAvailable === 1 ? "seat" : "seats"}`,
+            ].join(" · ");
 
             return (
               <Link
                 key={ride.id}
                 href={`/rides/${ride.id}`}
-                style={{ animationDelay: `${idx * 40}ms` }}
-                className="card-enter card-lift group block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
+                style={{ animationDelay: `${idx * 35}ms` }}
+                className="card-enter card-lift block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
               >
-                <div className="p-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          hasRouteFilter
-                            ? "bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]"
-                            : "bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
-                        }`}
-                      >
-                        {proximityBadge}
-                      </span>
-                      {autoSavings > 20 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                          <Sparkles className="h-3 w-3" />
-                          Save ~₹{autoSavings}
-                        </span>
-                      )}
-                      {ride.womenOnly && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
-                          <Shield className="h-3 w-3" />
-                          Women-Only
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="relative pl-4 space-y-1.5">
-                      <span className="absolute left-[4px] top-2.5 bottom-2.5 border-l-2 border-dotted border-[var(--border-subtle)]" />
-                      <span
-                        aria-hidden="true"
-                        className="route-glide-dot pointer-events-none absolute left-[1px] top-2 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
-                      />
-
-                      <div className="relative">
-                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
-                        <p className="text-sm font-bold text-[var(--text-ink)] truncate">
-                          {shortPlace(ride.originLabel)}
-                        </p>
-                      </div>
-
-                      <p className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
-                        {ride.distanceKm} km · {ride.estimatedDurationMin} min
+                <div className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-extrabold text-[var(--text-ink)] truncate">
+                        {shortPlace(ride.originLabel)} →{" "}
+                        {shortPlace(ride.destLabel)}
                       </p>
-
-                      <div className="relative">
-                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
-                        <p className="text-sm font-bold text-[var(--text-ink)] truncate">
-                          {shortPlace(ride.destLabel)}
-                        </p>
-                      </div>
+                      <p className="flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)]">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{subInfo}</span>
+                      </p>
                     </div>
-                  </div>
 
-                  <div className="shrink-0 text-right space-y-2">
-                    <div>
+                    <div className="shrink-0 text-right">
                       <p className="font-mono text-xl font-extrabold tracking-tight text-[var(--text-ink)]">
                         {formatInr(ride.costPerSeatInr)}
                       </p>
@@ -595,83 +544,54 @@ function FindRideContent() {
                         per seat
                       </p>
                     </div>
-
-                    <div
-                      className="flex items-center justify-end gap-1"
-                      title={`${ride.seatsAvailable} of ${ride.seatsTotal} seats available`}
-                    >
-                      {Array.from({ length: ride.seatsTotal }).map((_, i) => {
-                        const isOpen = i < ride.seatsAvailable;
-                        return (
-                          <span
-                            key={i}
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              isOpen
-                                ? "bg-[var(--accent-signal)]"
-                                : "border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
-                            }`}
-                          />
-                        );
-                      })}
-                      <span className="sr-only">
-                        {ride.seatsAvailable} open, {seatsTaken} taken
-                      </span>
-                    </div>
-
-                    <p className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-muted)]">
-                      <Clock className="h-3 w-3" />
-                      {new Date(ride.departureTime).toLocaleString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
                   </div>
+
+                  {(ride.womenOnly ||
+                    (hasRouteFilter && pickupDistKm !== null)) && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {hasRouteFilter && pickupDistKm !== null && (
+                        <span className="rounded-full bg-[var(--accent-signal)]/10 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-signal)]">
+                          {pickupDistKm <= 0.6
+                            ? "Direct pickup"
+                            : `${pickupDistKm} km from pickup`}
+                        </span>
+                      )}
+                      {ride.womenOnly && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+                          <Shield className="h-3 w-3" />
+                          Women-Only
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Ticket Tear-Line */}
-                <div className="relative flex items-center">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -left-3 h-6 w-6 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] z-10"
-                  />
-                  <div className="w-full border-t border-dashed border-[var(--border-subtle)]" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-3 h-6 w-6 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] z-10"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2 bg-[var(--bg-subtle)]/55 px-4 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 px-4 py-2.5 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-ink)] text-[10px] font-bold text-[var(--bg-surface)]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--text-ink)] text-[10px] font-bold text-[var(--bg-surface)]">
                       {getInitials(ride.driver.fullName, "DR")}
                     </span>
-                    <div className="min-w-0">
-                      <p className="font-bold text-[var(--text-ink)] flex items-center gap-1 truncate">
-                        <span className="truncate">{ride.driver.fullName}</span>
-                        {ride.driver.idVerificationStatus === "APPROVED" && (
-                          <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
-                        )}
-                      </p>
-                      <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="font-mono">
-                          {ride.driver.totalRatings > 0
-                            ? ride.driver.avgRating.toFixed(1)
-                            : "New"}
-                        </span>
-                      </p>
-                    </div>
+                    <span className="font-bold text-[var(--text-ink)] truncate">
+                      {ride.driver.fullName}
+                    </span>
+                    {ride.driver.idVerificationStatus === "APPROVED" && (
+                      <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
+                    )}
+                    <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                      {ride.driver.totalRatings > 0
+                        ? ride.driver.avgRating.toFixed(1)
+                        : "New"}
+                    </span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)] shrink-0 whitespace-nowrap">
-                    <Car className="h-3 w-3 shrink-0 text-[var(--accent-signal)]" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)] shrink-0">
+                    <Car className="h-3 w-3 text-[var(--accent-signal)]" />
                     {formatVehicleTag(
                       ride.driver.vehicleModel,
                       ride.driver.vehicleType
                     )}
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Link>

@@ -377,8 +377,8 @@ export default function OfferRidePage() {
           </div>
         )}
 
-        {/* Connected Route Stops */}
-        <div className="relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-2.5 pr-12 space-y-2">
+        {/* Clean Route Stops */}
+        <div className="relative pr-11 space-y-2">
           <div className="relative focus-within:z-30">
             <LocationAutocomplete
               placeholder="Start location…"
@@ -403,7 +403,7 @@ export default function OfferRidePage() {
             onClick={handleSwap}
             aria-label="Swap start and drop-off"
             title="Swap stops"
-            className="btn-press absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-xs"
+            className="btn-press absolute right-0 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
           >
             <ArrowUpDown
               className="h-4 w-4 transition-transform duration-300 ease-out"

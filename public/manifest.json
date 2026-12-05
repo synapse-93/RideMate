@@ -1,11 +1,11 @@
 {
-  "name": "RideMate — Student Carpooling",
+  "name": "RideMate — Verified Campus Carpooling",
   "short_name": "RideMate",
-  "description": "Zero-cost, mobile-first student carpooling for verified campus commuters.",
+  "description": "Peer-to-peer campus rides with fair fuel splits, live maps, and @username SOS safety.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#F6F4EE",
+  "theme_color": "#F6F4EE",
   "orientation": "portrait-primary",
   "icons": [
     {

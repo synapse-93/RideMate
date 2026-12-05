@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { RideMap } from "@/components/map/RideMap";
 import { getInitials, shortPlace } from "@/lib/format";
+import { showDeviceNotification } from "@/lib/notificationsClient";
 import {
   startSosRingtone,
   stopSosRingtone,
@@ -69,6 +70,7 @@ export function IncomingSosCallOverlay({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [acking, setAcking] = useState(false);
   const mutedIdsRef = useRef<Record<string, boolean>>({});
+  const notifiedSosIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     mutedIdsRef.current = mutedIds;
@@ -85,6 +87,20 @@ export function IncomingSosCallOverlay({
       );
       if (firstActive) {
         setIncomingAlert(firstActive);
+        if (!notifiedSosIdsRef.current.has(firstActive.sosEventId)) {
+          notifiedSosIdsRef.current.add(firstActive.sosEventId);
+          void showDeviceNotification({
+            title: `URGENT SOS: ${firstActive.sender.fullName}`,
+            body: `${
+              firstActive.sender.username
+                ? `@${firstActive.sender.username} `
+                : ""
+            }needs help at (${firstActive.lat.toFixed(4)}, ${firstActive.lng.toFixed(4)})`,
+            url: firstActive.ride ? `/rides/${firstActive.ride.id}` : "/trips",
+            tag: `sos-${firstActive.sosEventId}`,
+            urgent: true,
+          });
+        }
       } else {
         setIncomingAlert(null);
       }

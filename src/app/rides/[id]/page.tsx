@@ -13,12 +13,10 @@ import {
 import {
   AlertTriangle,
   BadgeCheck,
-  Car,
   Check,
   CheckCircle2,
   Clock,
   Flag,
-  Fuel,
   MapPin,
   Maximize2,
   MessageSquare,
@@ -26,11 +24,10 @@ import {
   Navigation,
   Phone,
   Play,
-  Route,
   Send,
   Shield,
+  ShieldAlert,
   Star,
-  Users,
   X,
 } from "lucide-react";
 import { RideMap } from "@/components/map/RideMap";
@@ -176,7 +173,7 @@ export default function RideDetailPage() {
   const [showConfetti, setShowConfetti] = useState(false);
 
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [activeTab, setActiveTab] = useState<"PASS" | "CHAT" | "SAFETY">("PASS");
+  const [activeTab, setActiveTab] = useState<"RIDE" | "CHAT" | "SAFETY">("RIDE");
 
   const [pickup, setPickup] = useState<SelectedLocation | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -648,80 +645,44 @@ export default function RideDetailPage() {
   const canPickOnMap =
     !isDriver && !myRequest && (ride.status === "OPEN" || ride.status === "CONFIRMED");
 
-  const showObserverSosBanner =
-    activeSosEvents.length > 0 && !(isSosParticipant && ride.status !== "CANCELLED");
-
   return (
     <div className="space-y-0 card-enter">
       <ConfettiBurst active={showConfetti} />
 
-      {/* Observer/Admin SOS Alert Banner (participants manage SOS directly inside HoldSosButton) */}
-      {showObserverSosBanner && (
-        <div className="mb-3 space-y-2">
-          {activeSosEvents.map((sos) => (
-            <div
-              key={sos.id}
-              className="rounded-2xl border-2 border-rose-600 bg-rose-600/10 p-3.5 space-y-2"
+      {/* Full-Bleed Map Viewport */}
+      <div className="relative -mx-4 -mt-4">
+        <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5">
+          {isSosParticipant && ride.status !== "CANCELLED" && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("SAFETY")}
+              className="btn-press inline-flex min-h-[32px] items-center gap-1 rounded-full bg-rose-600 px-3 text-[11px] font-extrabold text-white shadow-md"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold text-xs">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>ACTIVE SOS — {sos.user.fullName}</span>
-                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">
-                    Demo Simulation
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleResolveSos(sos.id)}
-                  className="btn-press rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
-                >
-                  Resolve
-                </button>
-              </div>
-              <p className="text-[11px] text-rose-800 dark:text-rose-200 font-mono">
-                GPS ({sos.lat.toFixed(4)}, {sos.lng.toFixed(4)}) ·{" "}
-                {new Date(sos.createdAt).toLocaleTimeString("en-IN")}
-              </p>
-              {sos.user.emergencyContactPhone && (
-                <p className="text-[11px] font-bold text-rose-900 dark:text-rose-100">
-                  Guardian: {sos.user.emergencyContactName ?? "Emergency"} —{" "}
-                  <span className="font-mono">{sos.user.emergencyContactPhone}</span>
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Full-Bleed Map-First Viewport */}
-      <div
-        className={`relative -mx-4 ${showObserverSosBanner ? "" : "-mt-4"}`}
-      >
-        {/* Top-Right Status + Fare Pill */}
-        <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md px-3 py-1.5 text-[11px] font-bold shadow-md">
-          <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" />
-          <span className="uppercase">{ride.status.replace("_", " ")}</span>
-          <span className="text-[var(--text-muted)]">·</span>
-          <span className="font-mono font-extrabold">
-            {formatInr(ride.costPerSeatInr)}
-          </span>
+              <ShieldAlert className="h-3.5 w-3.5" />
+              {activeSosEvents.length > 0 ? "SOS Active" : "SOS"}
+            </button>
+          )}
+          <div className="pointer-events-none inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md px-3 text-[11px] font-bold shadow-md">
+            <span className="uppercase">{ride.status.replace("_", " ")}</span>
+            <span className="text-[var(--text-muted)]">·</span>
+            <span className="font-mono font-extrabold">
+              {formatInr(ride.costPerSeatInr)}
+            </span>
+          </div>
         </div>
 
-        {/* Bottom-Left Pickup Tap Hint or Distance Pill */}
         <div className="pointer-events-none absolute bottom-8 left-3 z-20 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md px-3 py-1.5 text-[11px] font-mono font-bold text-[var(--text-ink)] shadow-md">
           {canPickOnMap ? (
             <span className="font-sans text-[var(--verified-green)]">
-              Tap map to pin pickup · {ride.distanceKm} km
+              Tap map for pickup · {ride.distanceKm} km
             </span>
           ) : (
             <span>
-              {ride.distanceKm} km · {ride.estimatedDurationMin} min
+              {ride.distanceKm} km · {ride.estimatedDurationMin}m
             </span>
           )}
         </div>
 
-        {/* Bottom-Right Map Size Toggle */}
         <button
           type="button"
           onClick={() => setMapExpanded((v) => !v)}
@@ -777,14 +738,14 @@ export default function RideDetailPage() {
           frameClassName="border-b border-[var(--border-subtle)]"
           heightClassName={
             mapExpanded
-              ? "h-[48dvh] min-h-[290px] transition-[height] duration-200"
-              : "h-[31dvh] min-h-[215px] transition-[height] duration-200"
+              ? "h-[50dvh] min-h-[300px] transition-[height] duration-200"
+              : "h-[33dvh] min-h-[220px] transition-[height] duration-200"
           }
         />
       </div>
 
-      {/* Overlapping Mobile Boarding-Pass Sheet */}
-      <div className="relative z-20 -mx-4 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 pt-2.5 pb-4 space-y-4 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]">
+      {/* Unstacked Bottom Sheet */}
+      <div className="relative z-20 -mx-4 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-5 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]">
         <button
           type="button"
           onClick={() => setMapExpanded((v) => !v)}
@@ -794,8 +755,23 @@ export default function RideDetailPage() {
           <span className="h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
         </button>
 
+        {/* Alert if SOS is active and currently hidden in Safety tab */}
+        {activeSosEvents.length > 0 && activeTab !== "SAFETY" && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("SAFETY")}
+            className="btn-press flex w-full items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-600/10 px-3.5 py-2.5 text-left text-xs font-bold text-rose-700 dark:text-rose-300"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              Active SOS ({activeSosEvents[0].user.fullName}) · Demo Simulation
+            </span>
+            <span className="underline shrink-0">View</span>
+          </button>
+        )}
+
         {actionNotice && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-2.5 text-xs font-semibold text-[var(--verified-green)]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-2 text-xs font-semibold text-[var(--verified-green)]">
             <span>{actionNotice}</span>
             <button
               type="button"
@@ -803,90 +779,46 @@ export default function RideDetailPage() {
               aria-label="Dismiss notice"
               className="p-1"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
 
-        {/* Live GPS Simulation Strip */}
-        {ride.status === "IN_PROGRESS" && (
-          <div className="rounded-2xl border border-[var(--accent-signal)]/35 bg-[var(--bg-surface)] p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-signal)]">
-                <Navigation className="h-3.5 w-3.5 animate-pulse" />
-                Live Tracking
-                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">
-                  Demo Simulation
-                </span>
-              </div>
-              <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                <span>ETA {etaRemainingMin}m</span>
-                <span className="text-[var(--text-muted)]">24 km/h</span>
-                <button
-                  type="button"
-                  onClick={() => setSimRunning((r) => !r)}
-                  className="btn-press font-sans rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px]"
-                >
-                  {simRunning ? "Pause" : "Resume"}
-                </button>
-              </div>
-            </div>
-            <div className="relative h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-visible">
-              <div
-                className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-700"
-                style={{ width: `${Math.round(simProgress * 100)}%` }}
-              />
-              <span
-                aria-hidden="true"
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-4 w-4 rounded-full border-2 border-white bg-[var(--accent-signal)] shadow-sm transition-all duration-700"
-                style={{ left: `${Math.round(simProgress * 100)}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)]">
-              <span>{Math.round(simProgress * 100)}% along direct route</span>
-              {liveCoords && (
-                <span>
-                  {liveCoords.lat.toFixed(4)}, {liveCoords.lng.toFixed(4)}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Boarding-Pass Header Card */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 shadow-xs">
+        {/* Calm Route Summary Header (Zero nested borders) */}
+        <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-[var(--text-ink)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--bg-surface)]">
-                  {ride.status.replace("_", " ")}
-                </span>
                 {myRequest?.status === "ACCEPTED" && (
                   <span className="rounded-full bg-[var(--accent-signal)] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-white">
                     PIN · {deriveBoardingPin(myRequest.id)}
                   </span>
                 )}
                 {ride.womenOnly && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
                     <Shield className="h-3 w-3" />
                     Women-Only
                   </span>
                 )}
+                <span className="font-mono text-[11px] text-[var(--text-muted)] flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {new Date(ride.departureTime).toLocaleString("en-IN", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
               </div>
 
               <h1 className="text-lg font-extrabold tracking-[-0.025em] leading-snug">
                 {shortPlace(ride.originLabel)} → {shortPlace(ride.destLabel)}
               </h1>
-
-              <p className="font-mono text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <Clock className="h-3 w-3 shrink-0" />
-                {new Date(ride.departureTime).toLocaleString("en-IN", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+              <p className="text-xs text-[var(--text-muted)]">
+                {ride.seatsAvailable}/{ride.seatsTotal} seats left ·{" "}
+                {ride.driver.vehicleModel ?? ride.driver.vehicleType}
+                {ride.driver.vehiclePlate ? ` (${ride.driver.vehiclePlate})` : ""}
               </p>
             </div>
 
@@ -898,28 +830,8 @@ export default function RideDetailPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)] pt-0.5">
-            <span className="inline-flex items-center gap-1 font-mono">
-              <Route className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-              {ride.distanceKm} km · {ride.estimatedDurationMin}m
-            </span>
-            <span className="inline-flex items-center gap-1 font-mono">
-              <Users className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-              {ride.seatsAvailable}/{ride.seatsTotal} seats
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Car className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-              {ride.driver.vehicleModel ?? ride.driver.vehicleType}
-              {ride.driver.vehiclePlate ? (
-                <span className="font-mono">({ride.driver.vehiclePlate})</span>
-              ) : (
-                ""
-              )}
-            </span>
-          </div>
-
           {ride.status !== "CANCELLED" && (
-            <div className="grid grid-cols-4 gap-1.5 pt-1">
+            <div className="grid grid-cols-4 gap-1.5">
               {STAGE_STEPS.map((stage, stageIdx) => {
                 const reached = stageIdx <= getStageIndex(ride.status);
                 return (
@@ -946,32 +858,58 @@ export default function RideDetailPage() {
             </div>
           )}
 
-          {ride.notes && (
-            <p className="rounded-xl bg-[var(--bg-subtle)]/75 px-3 py-2 text-xs text-[var(--text-ink)] border border-[var(--border-subtle)]">
-              <strong className="text-[var(--text-muted)]">Note:</strong>{" "}
-              {ride.notes}
-            </p>
+          {/* Live GPS Progress Bar */}
+          {ride.status === "IN_PROGRESS" && (
+            <div className="rounded-xl bg-[var(--bg-subtle)]/70 px-3.5 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[var(--accent-signal)]">
+                  <Navigation className="h-3.5 w-3.5 animate-pulse" />
+                  Live · ETA {etaRemainingMin}m
+                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800 dark:text-amber-300">
+                    Demo Simulation
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSimRunning((r) => !r)}
+                  className="btn-press rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold"
+                >
+                  {simRunning ? "Pause" : "Resume"}
+                </button>
+              </div>
+              <div className="relative h-2 w-full rounded-full bg-[var(--border-subtle)]">
+                <div
+                  className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-700"
+                  style={{ width: `${Math.round(simProgress * 100)}%` }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full border-2 border-white bg-[var(--accent-signal)] shadow-xs transition-all duration-700"
+                  style={{ left: `${Math.round(simProgress * 100)}%` }}
+                />
+              </div>
+            </div>
           )}
 
-          {/* Driver Trip Lifecycle Buttons */}
+          {/* Compact Driver Lifecycle Buttons */}
           {isDriver &&
             ride.status !== "COMPLETED" &&
             ride.status !== "CANCELLED" && (
-              <div className="grid grid-cols-2 gap-2 border-t border-dashed border-[var(--border-subtle)] pt-3">
+              <div className="flex gap-2">
                 {ride.status === "OPEN" && (
                   <button
                     type="button"
                     onClick={() => void handleStatusTransition("CONFIRMED")}
-                    className="btn-press min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-bold"
+                    className="btn-press flex-1 min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-bold"
                   >
-                    Confirm Ride
+                    Confirm
                   </button>
                 )}
                 {(ride.status === "OPEN" || ride.status === "CONFIRMED") && (
                   <button
                     type="button"
                     onClick={() => void handleStatusTransition("IN_PROGRESS")}
-                    className="btn-press min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-3 text-xs font-bold text-white"
+                    className="btn-press flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] text-xs font-bold text-white"
                   >
                     <Play className="h-3.5 w-3.5" />
                     Start Ride
@@ -981,7 +919,7 @@ export default function RideDetailPage() {
                   <button
                     type="button"
                     onClick={() => void handleStatusTransition("COMPLETED")}
-                    className="btn-press min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--verified-green)] px-3 text-xs font-bold text-white"
+                    className="btn-press flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--verified-green)] text-xs font-bold text-white"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Complete Ride
@@ -990,57 +928,40 @@ export default function RideDetailPage() {
                 <button
                   type="button"
                   onClick={() => void handleStatusTransition("CANCELLED")}
-                  className="btn-press min-h-[42px] rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-600 dark:text-rose-300"
+                  className="btn-press min-h-[42px] rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 text-xs font-bold text-rose-600 dark:text-rose-300"
                 >
-                  Cancel Ride
+                  Cancel
                 </button>
               </div>
             )}
-        </section>
+        </div>
 
-        {/* Inline 2-Second Hold-to-SOS Trigger */}
-        {isSosParticipant && ride.status !== "CANCELLED" && (
-          <HoldSosButton
-            compact
-            rideId={ride.id}
-            fallbackLat={liveCoords?.lat ?? ride.originLat}
-            fallbackLng={liveCoords?.lng ?? ride.originLng}
-            initialSos={latestActiveSos}
-            onTriggered={() => {
-              setActionNotice(
-                "SOS alert sent! Ringing your @username trusted contacts and co-riders."
-              );
-              void reloadRide();
-            }}
-          />
-        )}
-
-        {/* Mobile Segmented Sub-Navigation */}
-        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        {/* Clean 3-Tab Segment Bar */}
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
           <button
             type="button"
-            onClick={() => setActiveTab("PASS")}
-            className={`btn-press min-h-[40px] rounded-xl text-xs font-bold ${
-              activeTab === "PASS"
-                ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
+            onClick={() => setActiveTab("RIDE")}
+            className={`btn-press min-h-[38px] rounded-lg text-xs font-bold ${
+              activeTab === "RIDE"
+                ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
                 : "text-[var(--text-muted)]"
             }`}
           >
-            Pass &amp; Seats
+            Ride Info
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("CHAT")}
-            className={`btn-press min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl text-xs font-bold ${
+            className={`btn-press min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg text-xs font-bold ${
               activeTab === "CHAT"
-                ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
+                ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
                 : "text-[var(--text-muted)]"
             }`}
           >
             <MessageSquare className="h-3.5 w-3.5" />
             Chat
             {messages.length > 0 && (
-              <span className="rounded-full bg-[var(--accent-signal)] px-1.5 py-0.2 font-mono text-[10px] text-white">
+              <span className="rounded-full bg-[var(--accent-signal)] px-1.5 font-mono text-[10px] text-white">
                 {messages.length}
               </span>
             )}
@@ -1048,105 +969,85 @@ export default function RideDetailPage() {
           <button
             type="button"
             onClick={() => setActiveTab("SAFETY")}
-            className={`btn-press min-h-[40px] rounded-xl text-xs font-bold ${
+            className={`btn-press min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg text-xs font-bold ${
               activeTab === "SAFETY"
-                ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
+                ? "pill-settle bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
                 : "text-[var(--text-muted)]"
             }`}
           >
-            Safety &amp; Rate
+            <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
+            SOS &amp; Rate
           </button>
         </div>
 
-        {/* TAB 1: PASS & SEATS */}
-        {activeTab === "PASS" && (
-          <div className="space-y-4">
-            {/* Driver Profile Card */}
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    Driver
-                  </p>
-                  <p className="font-extrabold text-sm flex items-center gap-1.5">
-                    {ride.driver.fullName}
-                    {ride.driver.idVerificationStatus === "APPROVED" && (
-                      <BadgeCheck className="h-4 w-4 text-[var(--verified-green)]" />
-                    )}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] flex items-center gap-1 mt-0.5">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    <span className="font-mono">
-                      {ride.driver.totalRatings > 0
-                        ? `${ride.driver.avgRating.toFixed(1)} (${ride.driver.totalRatings})`
-                        : "New driver"}
+        {/* TAB 1: FLAT UNSTACKED OVERVIEW */}
+        {activeTab === "RIDE" && (
+          <div className="divide-y divide-[var(--border-subtle)] space-y-4">
+            {/* Driver Row */}
+            <div className="flex items-center justify-between gap-3 pb-4">
+              <div className="min-w-0">
+                <p className="font-extrabold text-sm flex items-center gap-1.5">
+                  {ride.driver.fullName}
+                  {ride.driver.idVerificationStatus === "APPROVED" && (
+                    <BadgeCheck className="h-4 w-4 text-[var(--verified-green)]" />
+                  )}
+                </p>
+                <p className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  <span className="font-mono">
+                    {ride.driver.totalRatings > 0
+                      ? `${ride.driver.avgRating.toFixed(1)} (${ride.driver.totalRatings})`
+                      : "New driver"}
+                  </span>
+                  {ride.driver.phone && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[var(--text-ink)]">
+                      · <Phone className="h-3 w-3 text-[var(--verified-green)]" />
+                      {ride.driver.phone}
                     </span>
+                  )}
+                </p>
+                {ride.notes && (
+                  <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                    “{ride.notes}”
                   </p>
-                </div>
-
-                {me && (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {!isDriver && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("SAFETY")}
-                        aria-label="Report safety issue"
-                        className="btn-press flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] active:text-rose-600"
-                      >
-                        <Flag className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("CHAT")}
-                      className="btn-press inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-ink)]"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-                      Message
-                    </button>
-                  </div>
                 )}
               </div>
 
-              {ride.driver.phone ? (
-                <p className="font-mono text-xs flex items-center gap-1.5 text-[var(--text-ink)]">
-                  <Phone className="h-3.5 w-3.5 text-[var(--verified-green)]" />
-                  {ride.driver.phone}
-                </p>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Phone private — coordinate via Ride Chat.
-                </p>
+              {me && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("CHAT")}
+                  className="btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 text-xs font-bold"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
+                  Chat
+                </button>
               )}
-            </section>
+            </div>
 
-            {/* Book a Seat Card */}
+            {/* Book Seat Action (when rider hasn't requested yet) */}
             {!isDriver &&
               !myRequest &&
               (ride.status === "OPEN" || ride.status === "CONFIRMED") && (
-                <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-                  <h2 className="font-bold text-sm flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-[var(--accent-signal)]" />
-                    Book a Seat
-                  </h2>
+                <div className="pb-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
+                    Your Pickup Stop
+                  </p>
                   {!me ? (
-                    <p className="text-xs text-[var(--text-muted)]">
-                      <Link
-                        href={`/login?next=/rides/${ride.id}`}
-                        className="font-bold text-[var(--accent-signal)] underline"
-                      >
-                        Sign in with your college email
-                      </Link>{" "}
-                      to request a seat on this ride.
-                    </p>
+                    <Link
+                      href={`/login?next=/rides/${ride.id}`}
+                      className="btn-press flex w-full min-h-[48px] items-center justify-center rounded-xl bg-[var(--accent-signal)] text-sm font-bold text-white"
+                    >
+                      Sign in to Request Seat
+                    </Link>
                   ) : ride.seatsAvailable < 1 ? (
-                    <p className="text-xs text-amber-600 font-semibold">
+                    <p className="text-xs font-semibold text-amber-600">
                       All seats on this ride are filled.
                     </p>
                   ) : (
                     <form onSubmit={handleRequestSeat} className="space-y-3">
                       <LocationAutocomplete
-                        label="Your Pickup Point (or tap map above)"
                         value={pickup}
                         onChange={setPickup}
                         compact
@@ -1163,38 +1064,22 @@ export default function RideDetailPage() {
                       </button>
                     </form>
                   )}
-                </section>
+                </div>
               )}
 
-            {/* Seats & Fair Fuel Split */}
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-bold text-sm flex items-center gap-1.5">
-                  <Fuel className="h-4 w-4 text-[var(--accent-signal)]" />
-                  Seats &amp; Fuel Split
-                </h2>
+            {/* Passengers & Fuel Split List */}
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Seats &amp; Fuel Split (Est. {formatInr(fuelEstimate.totalFuelCostInr)})
+                </span>
                 <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
                   Payment: Demo Simulation
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-subtle)]/70 p-3 text-xs border border-[var(--border-subtle)]">
-                <div>
-                  <p className="text-[11px] text-[var(--text-muted)]">Trip Fuel Est.</p>
-                  <p className="font-mono font-bold text-sm">
-                    {formatInr(fuelEstimate.totalFuelCostInr)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-[var(--text-muted)]">Per-Seat Share</p>
-                  <p className="font-mono font-bold text-sm text-[var(--accent-signal)]">
-                    {formatInr(ride.costPerSeatInr)}
-                  </p>
-                </div>
-              </div>
-
               {ride.requests.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-muted)] py-2">
                   No seat requests yet.
                 </p>
               ) : (
@@ -1202,13 +1087,14 @@ export default function RideDetailPage() {
                   {ride.requests.map((req) => (
                     <div
                       key={req.id}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-3.5 space-y-2.5"
+                      className="rounded-xl bg-[var(--bg-subtle)]/55 p-3 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs font-bold flex items-center gap-1">
                             {req.passenger.fullName}
-                            {req.passenger.idVerificationStatus === "APPROVED" && (
+                            {req.passenger.idVerificationStatus ===
+                              "APPROVED" && (
                               <BadgeCheck className="h-3.5 w-3.5 text-[var(--verified-green)]" />
                             )}
                           </p>
@@ -1222,7 +1108,7 @@ export default function RideDetailPage() {
                               PIN {deriveBoardingPin(req.id)}
                             </span>
                           )}
-                          <span className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-bold uppercase">
+                          <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold uppercase">
                             {req.status}
                           </span>
                         </span>
@@ -1263,7 +1149,7 @@ export default function RideDetailPage() {
                               onClick={() =>
                                 void handleRequestAction(req.id, "CANCEL")
                               }
-                              className="btn-press min-h-[40px] rounded-xl border border-rose-500/35 px-3 text-xs font-bold text-rose-600 dark:text-rose-300"
+                              className="btn-press min-h-[38px] rounded-xl border border-rose-500/35 px-3 text-xs font-bold text-rose-600 dark:text-rose-300"
                             >
                               Cancel Seat
                             </button>
@@ -1274,12 +1160,15 @@ export default function RideDetailPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                void handleRequestAction(req.id, "TOGGLE_PAYMENT")
+                                void handleRequestAction(
+                                  req.id,
+                                  "TOGGLE_PAYMENT"
+                                )
                               }
-                              className={`btn-press min-h-[40px] rounded-xl px-3 text-xs font-bold ${
+                              className={`btn-press min-h-[38px] rounded-xl px-3 text-xs font-bold ${
                                 req.paymentStatus === "SIMULATED_PAID"
                                   ? "bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
-                                  : "border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                                  : "bg-[var(--bg-surface)] border border-[var(--border-subtle)]"
                               }`}
                             >
                               {req.paymentStatus === "SIMULATED_PAID"
@@ -1292,52 +1181,40 @@ export default function RideDetailPage() {
                   ))}
                 </div>
               )}
-            </section>
+            </div>
           </div>
         )}
 
-        {/* TAB 2: LIVE RIDE CHAT */}
+        {/* TAB 2: RIDE CHAT */}
         {activeTab === "CHAT" && (
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[var(--accent-signal)]" />
-                <h2 className="font-bold text-sm">Ride Chat</h2>
-                {me && (
-                  <span className="rounded-full bg-[var(--verified-green)]/12 px-2 py-0.5 text-[10px] font-bold text-[var(--verified-green)]">
-                    Live
-                  </span>
-                )}
+          <div className="space-y-3">
+            {isDriver && driverThreads.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {driverThreads.map((thread) => {
+                  const active = effectiveChatTargetId === thread.id;
+                  return (
+                    <button
+                      key={thread.id}
+                      type="button"
+                      onClick={() => setChatTargetId(thread.id)}
+                      className={`btn-press min-h-[34px] rounded-full px-3 text-[11px] font-bold border ${
+                        active
+                          ? "border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                      }`}
+                    >
+                      {thread.fullName.split(" ")[0]}
+                    </button>
+                  );
+                })}
               </div>
-
-              {isDriver && driverThreads.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {driverThreads.map((thread) => {
-                    const active = effectiveChatTargetId === thread.id;
-                    return (
-                      <button
-                        key={thread.id}
-                        type="button"
-                        onClick={() => setChatTargetId(thread.id)}
-                        className={`btn-press min-h-[34px] rounded-full px-3 text-[11px] font-bold border ${
-                          active
-                            ? "border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
-                        }`}
-                      >
-                        {thread.fullName.split(" ")[0]}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            )}
 
             {!me ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-6 text-center space-y-3">
+              <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-6 text-center space-y-3">
                 <p className="text-xs text-[var(--text-muted)]">
-                  Want to ask {ride.driver.fullName.split(" ")[0]} about pickup
-                  timing or helmet/luggage space?
+                  Sign in to message {ride.driver.fullName.split(" ")[0]} about
+                  pickup details.
                 </p>
                 <Link
                   href={`/login?next=/rides/${ride.id}`}
@@ -1350,14 +1227,14 @@ export default function RideDetailPage() {
               <>
                 <div
                   ref={chatScrollRef}
-                  className="sheet-scroll h-[38dvh] min-h-[220px] space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-3"
+                  className="sheet-scroll h-[38dvh] min-h-[220px] space-y-2.5 rounded-xl bg-[var(--bg-subtle)]/45 p-3"
                 >
                   {visibleMessages.length === 0 ? (
                     <div className="flex h-full items-center justify-center text-center px-4">
                       <p className="text-xs text-[var(--text-muted)]">
                         {isDriver
-                          ? "No messages yet. Students can message you here before or after booking."
-                          : `Ask ${ride.driver.fullName.split(" ")[0]} a quick question before or after booking.`}
+                          ? "No messages yet. Riders can message you before or after booking."
+                          : `Ask ${ride.driver.fullName.split(" ")[0]} a question before or after booking.`}
                       </p>
                     </div>
                   ) : (
@@ -1371,7 +1248,7 @@ export default function RideDetailPage() {
                           }`}
                         >
                           <div
-                            className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs shadow-2xs ${
+                            className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs ${
                               isMine
                                 ? "rounded-br-sm bg-[var(--accent-signal)] text-white"
                                 : "rounded-bl-sm bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-ink)]"
@@ -1422,7 +1299,7 @@ export default function RideDetailPage() {
                     disabled={
                       sendingChat || !effectiveChatTargetId || !chatInput.trim()
                     }
-                    className="btn-press min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-4 text-xs font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50"
+                    className="btn-press min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-4 text-xs font-bold text-white disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Send
@@ -1430,94 +1307,120 @@ export default function RideDetailPage() {
                 </form>
               </>
             )}
-          </section>
+          </div>
         )}
 
-        {/* TAB 3: SAFETY & RATINGS */}
+        {/* TAB 3: SOS, REPORT & RATINGS */}
         {activeTab === "SAFETY" && (
-          <div className="space-y-4">
-            {ride.status === "COMPLETED" && acceptedCoRiders.length > 0 && (
-              <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-                <h2 className="font-bold text-sm flex items-center gap-2">
-                  <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
-                  Rate Your Co-Riders
-                </h2>
-                <form onSubmit={handleSubmitReview} className="space-y-3">
-                  <select
-                    value={effectiveReviewTargetId}
-                    onChange={(e) => setReviewTargetId(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-base font-medium"
+          <div className="space-y-5">
+            {isSosParticipant && ride.status !== "CANCELLED" ? (
+              <HoldSosButton
+                compact
+                rideId={ride.id}
+                fallbackLat={liveCoords?.lat ?? ride.originLat}
+                fallbackLng={liveCoords?.lng ?? ride.originLng}
+                initialSos={latestActiveSos}
+                onTriggered={() => {
+                  setActionNotice(
+                    "SOS alert sent! Ringing your @username trusted contacts and co-riders."
+                  );
+                  void reloadRide();
+                }}
+              />
+            ) : activeSosEvents.length > 0 ? (
+              <div className="space-y-2">
+                {activeSosEvents.map((sos) => (
+                  <div
+                    key={sos.id}
+                    className="rounded-xl border border-rose-500/40 bg-rose-600/10 p-3.5 space-y-2 text-xs"
                   >
-                    {acceptedCoRiders.map((person) => (
-                      <option key={person.id} value={person.id}>
-                        {person.fullName}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-rose-700 dark:text-rose-300">
+                        ACTIVE SOS — {sos.user.fullName}
+                      </span>
                       <button
-                        key={star}
                         type="button"
-                        onClick={() => setReviewRating(star)}
-                        className="btn-press flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-subtle)]/60"
-                        aria-label={`Rate ${star} stars`}
+                        onClick={() => void handleResolveSos(sos.id)}
+                        className="btn-press rounded-lg bg-rose-600 px-3 py-1 font-bold text-white"
                       >
-                        <Star
-                          className={`h-6 w-6 ${
-                            star <= reviewRating
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-[var(--border-subtle)]"
-                          }`}
-                        />
+                        Resolve
                       </button>
-                    ))}
+                    </div>
+                    <p className="font-mono text-[11px]">
+                      ({sos.lat.toFixed(4)}, {sos.lng.toFixed(4)})
+                    </p>
                   </div>
-
-                  <textarea
-                    rows={2}
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    placeholder="Punctual, smooth ride, great co-commuter!"
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)]"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="btn-press w-full min-h-[46px] rounded-xl bg-[var(--accent-signal)] text-xs font-bold text-white"
-                  >
-                    {submittingReview ? "Saving…" : "Submit Rating"}
-                  </button>
-                </form>
-
-                {ride.reviews.length > 0 && (
-                  <div className="space-y-2 border-t border-dashed border-[var(--border-subtle)] pt-3">
-                    {ride.reviews.map((rev) => (
-                      <div key={rev.id} className="text-xs space-y-0.5">
-                        <p className="font-bold">
-                          {rev.author.fullName} → {rev.target.fullName} ·{" "}
-                          <span className="text-amber-500">
-                            {"★".repeat(rev.rating)}
-                          </span>
-                        </p>
-                        {rev.comment && (
-                          <p className="text-[var(--text-muted)]">
-                            {rev.comment}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">
+                Join or offer a ride to unlock the 2-second Hold-to-SOS alert.
+              </p>
             )}
 
-            {me && !isDriver ? (
+            {ride.status === "COMPLETED" && acceptedCoRiders.length > 0 && (
+              <form
+                onSubmit={handleSubmitReview}
+                className="border-t border-[var(--border-subtle)] pt-4 space-y-3"
+              >
+                <h2 className="font-bold text-sm flex items-center gap-2">
+                  <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
+                  Rate Co-Rider
+                </h2>
+                <select
+                  value={effectiveReviewTargetId}
+                  onChange={(e) => setReviewTargetId(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-base font-medium"
+                >
+                  {acceptedCoRiders.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.fullName}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="btn-press flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-subtle)]"
+                      aria-label={`Rate ${star} stars`}
+                    >
+                      <Star
+                        className={`h-6 w-6 ${
+                          star <= reviewRating
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-[var(--border-subtle)]"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Share quick feedback…"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base outline-none focus:border-[var(--accent-signal)]"
+                />
+
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="btn-press w-full min-h-[46px] rounded-xl bg-[var(--accent-signal)] text-xs font-bold text-white"
+                >
+                  {submittingReview ? "Saving…" : "Submit Rating"}
+                </button>
+              </form>
+            )}
+
+            {me && !isDriver && (
               <form
                 onSubmit={handleSubmitReport}
-                className="rounded-2xl border border-rose-500/35 bg-[var(--bg-surface)] p-4 space-y-3"
+                className="border-t border-[var(--border-subtle)] pt-4 space-y-3"
               >
                 <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                   <Flag className="h-4 w-4" />
@@ -1548,7 +1451,7 @@ export default function RideDetailPage() {
                   rows={2}
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
-                  placeholder="Share brief details for Campus Admin…"
+                  placeholder="Details for Campus Admin…"
                   className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-base"
                 />
                 <button
@@ -1559,16 +1462,6 @@ export default function RideDetailPage() {
                   {submittingReport ? "Submitting…" : "Submit Safety Report"}
                 </button>
               </form>
-            ) : (
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs text-[var(--text-muted)] space-y-1">
-                <p className="font-bold text-[var(--text-ink)]">
-                  Campus Safety Controls
-                </p>
-                <p>
-                  Hold the SOS button above for 2 seconds anytime during a ride
-                  to alert your @username trusted contacts and co-riders.
-                </p>
-              </div>
             )}
           </div>
         )}

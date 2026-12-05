@@ -27,8 +27,17 @@ import {
   X,
 } from "lucide-react";
 import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
+import { PermissionsSheet } from "@/components/permissions/PermissionsSheet";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
-import { playHornEasterEgg, unlockAudio } from "@/lib/sosAudio";
+import {
+  registerNotificationServiceWorker,
+  showDeviceNotification,
+} from "@/lib/notificationsClient";
+import {
+  playHornEasterEgg,
+  playNotificationChime,
+  unlockAudio,
+} from "@/lib/sosAudio";
 import { formatRelativeTime } from "@/lib/format";
 
 export interface NavUser {
@@ -82,6 +91,14 @@ export function AppShell({ children }: AppShellProps) {
   const [user, setUser] = useState<NavUser | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [pushBanner, setPushBanner] = useState<NotificationItem | null>(null);
+
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const seededInitialNotifsRef = useRef(false);
+  const pushDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   // Subtle 5-tap Car logo Easter egg state
   const tapCountRef = useRef(0);
@@ -89,16 +106,75 @@ export function AppShell({ children }: AppShellProps) {
   const [easterToast, setEasterToast] = useState<string | null>(null);
   const [easterConfetti, setEasterConfetti] = useState(false);
 
+  const handleIncomingNotificationBatch = useCallback(
+    (incoming: NotificationItem[]) => {
+      if (!seededInitialNotifsRef.current) {
+        seededInitialNotifsRef.current = true;
+        for (const n of incoming) {
+          seenNotifIdsRef.current.add(n.id);
+        }
+        return;
+      }
+
+      const newlyArrived = incoming.filter(
+        (n) => !n.read && !seenNotifIdsRef.current.has(n.id)
+      );
+      for (const n of incoming) {
+        seenNotifIdsRef.current.add(n.id);
+      }
+
+      if (newlyArrived.length === 0) return;
+
+      const latest = newlyArrived[0];
+      const urgent =
+        latest.type === "SOS_ALERT" || latest.type === "SOS_ACKNOWLEDGED";
+
+      setPushBanner(latest);
+      if (pushDismissTimerRef.current) {
+        clearTimeout(pushDismissTimerRef.current);
+      }
+      pushDismissTimerRef.current = setTimeout(() => {
+        setPushBanner(null);
+      }, 5500);
+
+      void playNotificationChime(urgent);
+      void showDeviceNotification({
+        title: latest.title,
+        body: latest.body,
+        url: latest.linkUrl ?? "/trips",
+        tag: `notif-${latest.id}`,
+        urgent,
+      });
+    },
+    []
+  );
+
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { notifications: NotificationItem[] };
-        setNotifications(data.notifications ?? []);
+        const list = data.notifications ?? [];
+        setNotifications(list);
+        handleIncomingNotificationBatch(list);
       }
     } catch {
       // Ignore transient network errors
     }
+  }, [handleIncomingNotificationBatch]);
+
+  useEffect(() => {
+    void registerNotificationServiceWorker();
+    function handleOpenPermissions(): void {
+      setPermissionsOpen(true);
+    }
+    window.addEventListener("ridemate:open-permissions", handleOpenPermissions);
+    return () => {
+      window.removeEventListener(
+        "ridemate:open-permissions",
+        handleOpenPermissions
+      );
+    };
   }, []);
 
   useEffect(() => {
@@ -152,14 +228,20 @@ export function AppShell({ children }: AppShellProps) {
   }, [pathname]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      seededInitialNotifsRef.current = false;
+      seenNotifIdsRef.current.clear();
+      return;
+    }
     let cancelled = false;
     async function initialLoad(): Promise<void> {
       try {
         const res = await fetch("/api/notifications", { cache: "no-store" });
         if (!cancelled && res.ok) {
           const data = (await res.json()) as { notifications: NotificationItem[] };
-          setNotifications(data.notifications ?? []);
+          const list = data.notifications ?? [];
+          setNotifications(list);
+          handleIncomingNotificationBatch(list);
         }
       } catch {
         // Ignore
@@ -168,12 +250,12 @@ export function AppShell({ children }: AppShellProps) {
     void initialLoad();
     const interval = setInterval(() => {
       void fetchNotifications();
-    }, 10000);
+    }, 5000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [user, fetchNotifications]);
+  }, [user, fetchNotifications, handleIncomingNotificationBatch]);
 
   const activeNotifications = user ? notifications : [];
   const unreadCount = activeNotifications.filter((n) => !n.read).length;
@@ -226,6 +308,7 @@ export function AppShell({ children }: AppShellProps) {
       }
     }
     setBellOpen(false);
+    setPushBanner(null);
     if (item.linkUrl) {
       router.push(item.linkUrl);
     }
@@ -241,10 +324,68 @@ export function AppShell({ children }: AppShellProps) {
       {/* Strict Mobile-Only App Frame (430px max everywhere) */}
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)] min-[480px]:shadow-[0_0_48px_-16px_rgba(20,21,23,0.16)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
+        <PermissionsSheet
+          externalOpen={permissionsOpen}
+          onExternalClose={() => setPermissionsOpen(false)}
+        />
         <ConfettiBurst active={easterConfetti} />
 
+        {/* Real-Time In-App Heads-Up Push Banner */}
+        {pushBanner && (
+          <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-[410px] px-3">
+            <button
+              type="button"
+              onClick={() => void handleNotificationClick(pushBanner)}
+              className={`animate-fade-up btn-press flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left shadow-2xl ${
+                pushBanner.type === "SOS_ALERT"
+                  ? "border-rose-400/50 bg-rose-600 text-white"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]"
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  pushBanner.type === "SOS_ALERT"
+                    ? "bg-white/20 text-white"
+                    : "bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]"
+                }`}
+              >
+                {pushBanner.type === "SOS_ALERT" ? (
+                  <ShieldAlert className="h-4 w-4" />
+                ) : (
+                  <Bell className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold truncate">
+                  {pushBanner.title}
+                </p>
+                <p
+                  className={`text-[11px] line-clamp-2 mt-0.5 ${
+                    pushBanner.type === "SOS_ALERT"
+                      ? "text-rose-100"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {pushBanner.body}
+                </p>
+              </div>
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPushBanner(null);
+                }}
+                role="button"
+                aria-label="Dismiss notification banner"
+                className="p-1 opacity-75"
+              >
+                <X className="h-4 w-4" />
+              </span>
+            </button>
+          </div>
+        )}
+
         {/* Subtle Easter Egg Pill Toast */}
-        {easterToast && (
+        {easterToast && !pushBanner && (
           <div className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto flex max-w-[400px] justify-center px-4">
             <div className="animate-fade-up rounded-2xl border border-[var(--accent-signal)]/40 bg-[var(--text-ink)] px-3.5 py-2 text-center text-xs font-semibold text-[var(--bg-surface)] shadow-xl">
               {easterToast}
@@ -252,7 +393,7 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        {/* Clean Mobile Header (Zero duplicate Profile/Sign-out buttons) */}
+        {/* Clean Mobile Header */}
         <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-md">
           <div className="flex h-14 items-center justify-between px-4">
             <div className="flex items-center gap-2 min-w-0">
