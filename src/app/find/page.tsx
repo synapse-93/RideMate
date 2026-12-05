@@ -26,6 +26,7 @@ import {
   type SelectedLocation,
 } from "@/components/map/LocationAutocomplete";
 import { formatInr } from "@/lib/cost";
+import { getInitials, shortPlace } from "@/lib/format";
 
 interface MatchedRideItem {
   matchScore: number;
@@ -64,18 +65,6 @@ const WINDOW_OPTIONS = [
   { value: 360, label: "±6h" },
 ] as const;
 
-function shortPlace(label: string): string {
-  const first = label.split(",")[0]?.trim();
-  return first || label;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "DR";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 function formatVehicleTag(
   model: string | null,
   vehicleType: "TWO_WHEELER" | "CAR" | "NONE"
@@ -110,6 +99,48 @@ function parseLocParam(
   const lng = Number(lngStr);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return { label, lat, lng };
+}
+
+interface MatchSearchParams {
+  origin: SelectedLocation | null;
+  dest: SelectedLocation | null;
+  departureLocal: string;
+  windowMinutes: number;
+  maxPickupRadiusKm: number;
+  womenOnly: boolean;
+}
+
+interface MatchSearchResponse {
+  matches?: MatchedRideItem[];
+  womenOnlyEligible?: boolean;
+  error?: string;
+}
+
+async function fetchMatchesPayload(
+  params: MatchSearchParams,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; data: MatchSearchResponse }> {
+  const res = await fetch("/api/rides/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      origin: params.origin
+        ? { lat: params.origin.lat, lng: params.origin.lng }
+        : undefined,
+      dest: params.dest
+        ? { lat: params.dest.lat, lng: params.dest.lng }
+        : undefined,
+      departureTime: params.departureLocal
+        ? new Date(params.departureLocal).toISOString()
+        : undefined,
+      windowMinutes: params.windowMinutes,
+      maxPickupRadiusKm: params.maxPickupRadiusKm,
+      womenOnly: params.womenOnly,
+    }),
+  });
+  const data = (await res.json()) as MatchSearchResponse;
+  return { ok: res.ok, data };
 }
 
 function FindRideContent() {
@@ -147,33 +178,22 @@ function FindRideContent() {
     (maxPickupRadiusKm !== 5 ? 1 : 0) +
     (womenOnly ? 1 : 0);
 
-  const runSearch = useCallback(async () => {
+  const applyManualSearch = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const res = await fetch("/api/rides/match", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          origin: origin ? { lat: origin.lat, lng: origin.lng } : undefined,
-          dest: dest ? { lat: dest.lat, lng: dest.lng } : undefined,
-          departureTime: departureLocal
-            ? new Date(departureLocal).toISOString()
-            : undefined,
-          windowMinutes,
-          maxPickupRadiusKm,
-          womenOnly,
-        }),
+      const { ok, data } = await fetchMatchesPayload({
+        origin,
+        dest,
+        departureLocal,
+        windowMinutes,
+        maxPickupRadiusKm,
+        womenOnly,
       });
-      const data = (await res.json()) as {
-        matches?: MatchedRideItem[];
-        womenOnlyEligible?: boolean;
-        error?: string;
-      };
-      if (!res.ok) {
+      if (!ok) {
         setError(data.error ?? "Search failed");
         return;
       }
+      setError(null);
       setMatches(data.matches ?? []);
       setWomenOnlyEligible(Boolean(data.womenOnlyEligible));
     } catch {
@@ -184,46 +204,37 @@ function FindRideContent() {
   }, [origin, dest, departureLocal, windowMinutes, maxPickupRadiusKm, womenOnly]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function fetchMatches(): Promise<void> {
+    const controller = new AbortController();
+    async function loadInitialMatches(): Promise<void> {
       try {
-        const res = await fetch("/api/rides/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            origin: origin ? { lat: origin.lat, lng: origin.lng } : undefined,
-            dest: dest ? { lat: dest.lat, lng: dest.lng } : undefined,
-            departureTime: departureLocal
-              ? new Date(departureLocal).toISOString()
-              : undefined,
+        const { ok, data } = await fetchMatchesPayload(
+          {
+            origin,
+            dest,
+            departureLocal,
             windowMinutes,
             maxPickupRadiusKm,
             womenOnly,
-          }),
-        });
-        if (cancelled) return;
-        const data = (await res.json()) as {
-          matches?: MatchedRideItem[];
-          womenOnlyEligible?: boolean;
-          error?: string;
-        };
-        if (!res.ok) {
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        if (!ok) {
           setError(data.error ?? "Search failed");
           return;
         }
         setError(null);
         setMatches(data.matches ?? []);
         setWomenOnlyEligible(Boolean(data.womenOnlyEligible));
-      } catch {
-        if (!cancelled) setError("Network error while searching rides.");
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError("Network error while searching rides.");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    void fetchMatches();
-    return () => {
-      cancelled = true;
-    };
+    void loadInitialMatches();
+    return () => controller.abort();
   }, [origin, dest, departureLocal, windowMinutes, maxPickupRadiusKm, womenOnly]);
 
   function handleSwap(): void {
@@ -235,19 +246,18 @@ function FindRideContent() {
 
   function handleSubmit(e: FormEvent): void {
     e.preventDefault();
-    void runSearch();
+    void applyManualSearch();
   }
 
   return (
     <div className="space-y-4">
-      {/* Compact Header */}
       <div className="flex items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold tracking-[-0.03em]">
             Find a Ride
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Verified student seats across Bengaluru campus corridors.
+            Peer student rides ranked by route &amp; pickup proximity.
           </p>
         </div>
         {hasRouteFilter && (
@@ -273,20 +283,24 @@ function FindRideContent() {
         className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5 shadow-xs"
       >
         <div className="relative space-y-2 pr-11">
-          <LocationAutocomplete
-            placeholder="Pickup stop…"
-            value={origin}
-            onChange={setOrigin}
-            compact
-            dotColor="orange"
-          />
-          <LocationAutocomplete
-            placeholder="Drop-off stop…"
-            value={dest}
-            onChange={setDest}
-            compact
-            dotColor="ink"
-          />
+          <div className="relative focus-within:z-30">
+            <LocationAutocomplete
+              placeholder="Pickup stop…"
+              value={origin}
+              onChange={setOrigin}
+              compact
+              dotColor="orange"
+            />
+          </div>
+          <div className="relative focus-within:z-30">
+            <LocationAutocomplete
+              placeholder="Drop-off stop…"
+              value={dest}
+              onChange={setDest}
+              compact
+              dotColor="ink"
+            />
+          </div>
 
           <button
             type="button"
@@ -402,7 +416,7 @@ function FindRideContent() {
                       onClick={() => setWindowMinutes(opt.value)}
                       className={`btn-press min-h-[44px] rounded-xl border font-mono text-xs font-bold ${
                         selected
-                          ? "pop-spring border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white"
+                          ? "pill-settle border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white"
                           : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
                       }`}
                     >
@@ -452,7 +466,7 @@ function FindRideContent() {
               type="button"
               onClick={() => {
                 setFiltersOpen(false);
-                void runSearch();
+                void applyManualSearch();
               }}
               className="btn-press flex w-full min-h-[48px] items-center justify-center rounded-xl bg-[var(--text-ink)] text-sm font-bold text-[var(--bg-surface)]"
             >
@@ -469,7 +483,6 @@ function FindRideContent() {
         </div>
       )}
 
-      {/* Results — Single-Column Mobile Transit Tickets */}
       {loading ? (
         <div className="space-y-3.5">
           {[0, 1, 2].map((i) => (
@@ -520,7 +533,6 @@ function FindRideContent() {
                 style={{ animationDelay: `${idx * 40}ms` }}
                 className="card-enter card-lift group block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
               >
-                {/* Ticket Main Body */}
                 <div className="p-4 flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -574,7 +586,6 @@ function FindRideContent() {
                     </div>
                   </div>
 
-                  {/* Right Fare + Seats + Departure */}
                   <div className="shrink-0 text-right space-y-2">
                     <div>
                       <p className="font-mono text-xl font-extrabold tracking-tight text-[var(--text-ink)]">
@@ -632,11 +643,10 @@ function FindRideContent() {
                   />
                 </div>
 
-                {/* Ticket Footer */}
                 <div className="flex items-center justify-between gap-2 bg-[var(--bg-subtle)]/55 px-4 py-2.5 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-ink)] text-[10px] font-bold text-[var(--bg-surface)]">
-                      {getInitials(ride.driver.fullName)}
+                      {getInitials(ride.driver.fullName, "DR")}
                     </span>
                     <div className="min-w-0">
                       <p className="font-bold text-[var(--text-ink)] flex items-center gap-1 truncate">

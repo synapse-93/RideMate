@@ -175,7 +175,7 @@
   }
 }
 
-@keyframes popSpring {
+@keyframes pillSettle {
   0% {
     transform: scale(0.95);
   }
@@ -216,8 +216,8 @@
   animation: sheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.pop-spring {
-  animation: popSpring 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.pill-settle {
+  animation: pillSettle 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .card-lift {
@@ -324,7 +324,7 @@
   .animate-fade-up,
   .card-enter,
   .sheet-enter,
-  .pop-spring,
+  .pill-settle,
   .shimmer-badge::after,
   .sos-radar-ring,
   .route-glide-dot {

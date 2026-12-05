@@ -42,6 +42,12 @@ import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import { HoldSosButton, type LiveSosState } from "@/components/sos/HoldSosButton";
 import { estimateFuelSplit, formatInr, type CostVehicleType } from "@/lib/cost";
 import {
+  deriveBoardingPin,
+  formatFallbackPin,
+  formatRelativeTime,
+  shortPlace,
+} from "@/lib/format";
+import {
   interpolateAlongPolyline,
   parsePolyline,
   type LatLng,
@@ -143,32 +149,19 @@ interface SessionUser {
   gender: "MALE" | "FEMALE" | "OTHER";
 }
 
-function shortPlace(label: string): string {
-  return label.split(",")[0]?.trim() || label;
-}
+const STAGE_STEPS: ReadonlyArray<{
+  key: RideDetail["status"];
+  label: string;
+}> = [
+  { key: "OPEN", label: "Open" },
+  { key: "CONFIRMED", label: "Confirmed" },
+  { key: "IN_PROGRESS", label: "En Route" },
+  { key: "COMPLETED", label: "Arrived" },
+];
 
-function formatFallbackPin(coords: LatLng): string {
-  const latDir = coords.lat >= 0 ? "N" : "S";
-  const lngDir = coords.lng >= 0 ? "E" : "W";
-  return `Custom Pin (${Math.abs(coords.lat).toFixed(2)}°${latDir}, ${Math.abs(
-    coords.lng
-  ).toFixed(2)}°${lngDir})`;
-}
-
-function formatRelativeTime(iso: string): string {
-  const diffSec = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(iso).getTime()) / 1000)
-  );
-  if (diffSec < 45) return "just now";
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-  });
+function getStageIndex(status: RideDetail["status"]): number {
+  const idx = STAGE_STEPS.findIndex((s) => s.key === status);
+  return idx === -1 ? 0 : idx;
 }
 
 export default function RideDetailPage() {
@@ -549,10 +542,8 @@ export default function RideDetailPage() {
   }
 
   async function handleResolveSos(sosId: string): Promise<void> {
-    await fetch("/api/sos", {
+    await fetch(`/api/sos/${sosId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sosId }),
     });
     await reloadRide();
   }
@@ -657,12 +648,15 @@ export default function RideDetailPage() {
   const canPickOnMap =
     !isDriver && !myRequest && (ride.status === "OPEN" || ride.status === "CONFIRMED");
 
+  const showObserverSosBanner =
+    activeSosEvents.length > 0 && !(isSosParticipant && ride.status !== "CANCELLED");
+
   return (
     <div className="space-y-0 card-enter">
       <ConfettiBurst active={showConfetti} />
 
-      {/* Active SOS Alert Banner */}
-      {activeSosEvents.length > 0 && (
+      {/* Observer/Admin SOS Alert Banner (participants manage SOS directly inside HoldSosButton) */}
+      {showObserverSosBanner && (
         <div className="mb-3 space-y-2">
           {activeSosEvents.map((sos) => (
             <div
@@ -702,9 +696,7 @@ export default function RideDetailPage() {
 
       {/* Full-Bleed Map-First Viewport */}
       <div
-        className={`relative -mx-4 ${
-          activeSosEvents.length > 0 ? "" : "-mt-4"
-        }`}
+        className={`relative -mx-4 ${showObserverSosBanner ? "" : "-mt-4"}`}
       >
         {/* Top-Right Status + Fare Pill */}
         <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md px-3 py-1.5 text-[11px] font-bold shadow-md">
@@ -839,10 +831,15 @@ export default function RideDetailPage() {
                 </button>
               </div>
             </div>
-            <div className="h-2 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="relative h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-visible">
               <div
-                className="h-full bg-[var(--accent-signal)] transition-all duration-700"
+                className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-700"
                 style={{ width: `${Math.round(simProgress * 100)}%` }}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-4 w-4 rounded-full border-2 border-white bg-[var(--accent-signal)] shadow-sm transition-all duration-700"
+                style={{ left: `${Math.round(simProgress * 100)}%` }}
               />
             </div>
             <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)]">
@@ -864,6 +861,11 @@ export default function RideDetailPage() {
                 <span className="rounded-full bg-[var(--text-ink)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--bg-surface)]">
                   {ride.status.replace("_", " ")}
                 </span>
+                {myRequest?.status === "ACCEPTED" && (
+                  <span className="rounded-full bg-[var(--accent-signal)] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-white">
+                    PIN · {deriveBoardingPin(myRequest.id)}
+                  </span>
+                )}
                 {ride.womenOnly && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
                     <Shield className="h-3 w-3" />
@@ -915,6 +917,34 @@ export default function RideDetailPage() {
               )}
             </span>
           </div>
+
+          {ride.status !== "CANCELLED" && (
+            <div className="grid grid-cols-4 gap-1.5 pt-1">
+              {STAGE_STEPS.map((stage, stageIdx) => {
+                const reached = stageIdx <= getStageIndex(ride.status);
+                return (
+                  <div key={stage.key} className="space-y-1">
+                    <div
+                      className={`h-1 rounded-full transition-colors ${
+                        reached
+                          ? "bg-[var(--accent-signal)]"
+                          : "bg-[var(--bg-subtle)]"
+                      }`}
+                    />
+                    <p
+                      className={`text-[10px] font-bold text-center ${
+                        reached
+                          ? "text-[var(--text-ink)]"
+                          : "text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {stage.label}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {ride.notes && (
             <p className="rounded-xl bg-[var(--bg-subtle)]/75 px-3 py-2 text-xs text-[var(--text-ink)] border border-[var(--border-subtle)]">
@@ -1055,14 +1085,26 @@ export default function RideDetailPage() {
                 </div>
 
                 {me && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("CHAT")}
-                    className="btn-press inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-ink)]"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-                    Message
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isDriver && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("SAFETY")}
+                        aria-label="Report safety issue"
+                        className="btn-press flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] active:text-rose-600"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("CHAT")}
+                      className="btn-press inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-ink)]"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
+                      Message
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -1174,8 +1216,15 @@ export default function RideDetailPage() {
                             Pickup: {shortPlace(req.pickupLabel)}
                           </p>
                         </div>
-                        <span className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-bold uppercase shrink-0">
-                          {req.status}
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {isDriver && req.status === "ACCEPTED" && (
+                            <span className="rounded-full bg-[var(--text-ink)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg-surface)]">
+                              PIN {deriveBoardingPin(req.id)}
+                            </span>
+                          )}
+                          <span className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-bold uppercase">
+                            {req.status}
+                          </span>
                         </span>
                       </div>
 

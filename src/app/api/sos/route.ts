@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { normalizeUsername, USERNAME_REGEX } from "@/lib/username";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ const createSosSchema = z.object({
   lng: z.number().min(-180).max(180),
   accuracyMeters: z.number().min(0).max(100_000).optional(),
   note: z.string().trim().max(300).optional(),
+  targetUsernames: z.array(z.string().trim().min(1).max(32)).max(5).optional(),
 });
 
 const resolveSosSchema = z.object({
@@ -33,7 +35,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { rideId, lat, lng, accuracyMeters, note } = parsed.data;
+    const { rideId, lat, lng, accuracyMeters, note, targetUsernames } =
+      parsed.data;
     const recipientIds = new Set<string>();
 
     if (rideId) {
@@ -63,7 +66,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // Include driver + accepted co-riders in SOS delivery
       recipientIds.add(ride.driverId);
       for (const req of ride.requests) {
         if (req.status === "ACCEPTED") {
@@ -79,6 +81,36 @@ export async function POST(request: Request) {
     });
     for (const tc of trustedContacts) {
       recipientIds.add(tc.contactUserId);
+    }
+
+    // Add explicit ad-hoc @username emergency recipients if provided
+    const normalizedTargets = Array.from(
+      new Set(
+        (targetUsernames ?? [])
+          .map(normalizeUsername)
+          .filter((u) => USERNAME_REGEX.test(u))
+      )
+    );
+    const unmatchedUsernames: string[] = [];
+
+    if (normalizedTargets.length > 0) {
+      const matchedUsers = await prisma.user.findMany({
+        where: { username: { in: normalizedTargets } },
+        select: { id: true, username: true },
+      });
+      const foundSet = new Set(
+        matchedUsers
+          .map((u) => u.username?.toLowerCase())
+          .filter((v): v is string => Boolean(v))
+      );
+      for (const u of matchedUsers) {
+        recipientIds.add(u.id);
+      }
+      for (const requestedHandle of normalizedTargets) {
+        if (!foundSet.has(requestedHandle)) {
+          unmatchedUsernames.push(requestedHandle);
+        }
+      }
     }
 
     // Add all ADMIN users
@@ -164,7 +196,10 @@ export async function POST(request: Request) {
       return created;
     });
 
-    return NextResponse.json({ sosEvent }, { status: 201 });
+    return NextResponse.json(
+      { sosEvent, unmatchedUsernames },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     console.error("POST /api/sos error:", error);
     return NextResponse.json(
@@ -193,6 +228,13 @@ export async function PATCH(request: Request) {
     });
     if (!existing) {
       return NextResponse.json({ error: "SOS event not found" }, { status: 404 });
+    }
+
+    if (existing.userId !== user.id && user.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Only the SOS sender or an admin can resolve this alert." },
+        { status: 403 }
+      );
     }
 
     const updated = await prisma.sosEvent.update({

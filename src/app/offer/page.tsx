@@ -21,6 +21,7 @@ import {
 } from "@/components/map/LocationAutocomplete";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import { estimateFuelSplit, formatInr, type CostVehicleType } from "@/lib/cost";
+import { formatFallbackPin } from "@/lib/format";
 import type { LatLng } from "@/lib/geo";
 
 interface MeUser {
@@ -43,14 +44,6 @@ function vehicleDisplayLabel(type: CostVehicleType | undefined): string {
   if (type === "TWO_WHEELER") return "Two-wheeler";
   if (type === "CAR") return "Car";
   return "";
-}
-
-function formatFallbackPin(coords: LatLng): string {
-  const latDir = coords.lat >= 0 ? "N" : "S";
-  const lngDir = coords.lng >= 0 ? "E" : "W";
-  return `Custom Pin (${Math.abs(coords.lat).toFixed(2)}°${latDir}, ${Math.abs(
-    coords.lng
-  ).toFixed(2)}°${lngDir})`;
 }
 
 export default function OfferRidePage() {
@@ -386,20 +379,24 @@ export default function OfferRidePage() {
 
         {/* Connected Route Stops */}
         <div className="relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-2.5 pr-12 space-y-2">
-          <LocationAutocomplete
-            placeholder="Start location…"
-            value={origin}
-            onChange={setOrigin}
-            compact
-            dotColor="orange"
-          />
-          <LocationAutocomplete
-            placeholder="Drop-off campus or stop…"
-            value={dest}
-            onChange={setDest}
-            compact
-            dotColor="ink"
-          />
+          <div className="relative focus-within:z-30">
+            <LocationAutocomplete
+              placeholder="Start location…"
+              value={origin}
+              onChange={setOrigin}
+              compact
+              dotColor="orange"
+            />
+          </div>
+          <div className="relative focus-within:z-30">
+            <LocationAutocomplete
+              placeholder="Drop-off campus or stop…"
+              value={dest}
+              onChange={setDest}
+              compact
+              dotColor="ink"
+            />
+          </div>
 
           <button
             type="button"
@@ -444,7 +441,7 @@ export default function OfferRidePage() {
                   onClick={() => setSeatsTotal(count)}
                   className={`btn-press min-h-[44px] rounded-xl font-mono text-sm font-bold border ${
                     selected
-                      ? "pop-spring border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white shadow-xs"
+                      ? "pill-settle border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white shadow-xs"
                       : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
                   }`}
                 >

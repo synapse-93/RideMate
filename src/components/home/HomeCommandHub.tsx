@@ -2,22 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpDown,
   Car,
-  CheckCircle2,
   Compass,
+  Fuel,
+  PlusCircle,
   Search,
-  ShieldCheck,
-  Ticket,
+  ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import {
   LocationAutocomplete,
   type SelectedLocation,
 } from "@/components/map/LocationAutocomplete";
 import { CAMPUS_PRESETS } from "@/lib/presets";
+import { getBengaluruGreeting } from "@/lib/format";
 
 interface CorridorCard {
   id: string;
@@ -28,6 +30,7 @@ interface CorridorCard {
   distanceKm: string;
   durationMin: string;
   fareInr: string;
+  autoCompare: string;
   tag: string;
 }
 
@@ -41,6 +44,7 @@ const LIVE_CORRIDORS: ReadonlyArray<CorridorCard> = [
     distanceKm: "18.5 km",
     durationMin: "46 min",
     fareInr: "₹35",
+    autoCompare: "~₹275 Auto",
     tag: "Direct route",
   },
   {
@@ -52,6 +56,7 @@ const LIVE_CORRIDORS: ReadonlyArray<CorridorCard> = [
     distanceKm: "12.4 km",
     durationMin: "31 min",
     fareInr: "₹15",
+    autoCompare: "~₹185 Auto",
     tag: "Morning hub",
   },
   {
@@ -63,6 +68,7 @@ const LIVE_CORRIDORS: ReadonlyArray<CorridorCard> = [
     distanceKm: "12.8 km",
     durationMin: "32 min",
     fareInr: "₹25",
+    autoCompare: "~₹190 Auto",
     tag: "Outer Ring Rd",
   },
   {
@@ -74,9 +80,12 @@ const LIVE_CORRIDORS: ReadonlyArray<CorridorCard> = [
     distanceKm: "17.2 km",
     durationMin: "43 min",
     fareInr: "₹20",
+    autoCompare: "~₹260 Auto",
     tag: "Evening return",
   },
 ];
+
+const QUICK_DROP_PRESETS = ["rvce", "pesu", "bmsce", "indiranagar", "silkboard", "ecity"] as const;
 
 function buildFindUrl(
   origin: SelectedLocation | null,
@@ -105,9 +114,12 @@ function getPresetById(id: string): SelectedLocation | null {
 
 export function HomeCommandHub() {
   const router = useRouter();
+  const [mode, setMode] = useState<"RIDER" | "DRIVER">("RIDER");
   const [origin, setOrigin] = useState<SelectedLocation | null>(null);
   const [dest, setDest] = useState<SelectedLocation | null>(null);
   const [swappedCount, setSwappedCount] = useState(0);
+
+  const greeting = useMemo(() => getBengaluruGreeting(), []);
 
   function handleSwap(): void {
     const prevOrigin = origin;
@@ -122,109 +134,185 @@ export function HomeCommandHub() {
   }
 
   return (
-    <div className="space-y-6 pt-1">
-      {/* Compact Mobile Hero + Quick Route Card */}
-      <section className="animate-fade-up space-y-4">
-        <div className="space-y-2">
+    <div className="space-y-5 pt-1">
+      {/* Rapido / Uber P2P Greeting */}
+      <section className="animate-fade-up space-y-3">
+        <div className="space-y-1">
           <h1 className="text-[28px] font-extrabold tracking-[-0.035em] leading-[1.08] text-[var(--text-ink)]">
-            Catch a ride to campus.
+            {greeting.headline}
           </h1>
-          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-            Split daily Bengaluru commutes with verified college students heading
-            your way.
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            {greeting.subline}
           </p>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--verified-green)]" />
-            Verified campus rides · Fair fuel split
-          </div>
         </div>
 
-        {/* Connected Origin / Destination Card with Integrated Right Swap */}
-        <form
-          onSubmit={handleSearch}
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-3 shadow-xs"
-        >
-          <div className="relative space-y-2 pr-11">
-            <LocationAutocomplete
-              placeholder="Leaving from…"
-              value={origin}
-              onChange={setOrigin}
-              compact
-              dotColor="orange"
-            />
-            <LocationAutocomplete
-              placeholder="Going to campus…"
-              value={dest}
-              onChange={setDest}
-              compact
-              dotColor="ink"
-            />
+        {/* Peer-to-Peer Role Switcher (Rider vs Driver — eliminates duplicate CTAs) */}
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setMode("RIDER")}
+            className={`btn-press min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${
+              mode === "RIDER"
+                ? "pill-settle bg-[var(--text-ink)] text-[var(--bg-surface)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            Catch a Ride
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("DRIVER")}
+            className={`btn-press min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${
+              mode === "DRIVER"
+                ? "pill-settle bg-[var(--text-ink)] text-[var(--bg-surface)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            <Car className="h-3.5 w-3.5" />
+            Offer Seats
+          </button>
+        </div>
+
+        {mode === "RIDER" ? (
+          <form
+            onSubmit={handleSearch}
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 space-y-3 shadow-xs"
+          >
+            <div className="relative space-y-2 pr-11">
+              <div className="relative focus-within:z-30">
+                <LocationAutocomplete
+                  placeholder="Pickup gate or metro…"
+                  value={origin}
+                  onChange={setOrigin}
+                  compact
+                  dotColor="orange"
+                />
+              </div>
+              <div className="relative focus-within:z-30">
+                <LocationAutocomplete
+                  placeholder="Where to? (RVCE, PESU, Silk Board…)"
+                  value={dest}
+                  onChange={setDest}
+                  compact
+                  dotColor="ink"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSwap}
+                aria-label="Swap pickup and destination"
+                title="Swap stops"
+                className="btn-press absolute right-0 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+              >
+                <ArrowUpDown
+                  className="h-4 w-4 transition-transform duration-300 ease-out"
+                  style={{ transform: `rotate(${swappedCount * 180}deg)` }}
+                />
+              </button>
+            </div>
+
+            {/* One-Tap Destination Chips (Rapido-style quick picks) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x pb-0.5">
+              {QUICK_DROP_PRESETS.map((id) => {
+                const preset = CAMPUS_PRESETS.find((p) => p.id === id);
+                if (!preset) return null;
+                const active = dest?.label === preset.label;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      setDest({
+                        label: preset.label,
+                        lat: preset.lat,
+                        lng: preset.lng,
+                      })
+                    }
+                    className={`btn-press shrink-0 min-h-[32px] rounded-full border px-3 text-[11px] font-bold ${
+                      active
+                        ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/65 text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {preset.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
-              type="button"
-              onClick={handleSwap}
-              aria-label="Swap start and destination"
-              title="Swap stops"
-              className="btn-press absolute right-0 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)] active:border-[var(--accent-signal)]"
+              type="submit"
+              className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] shadow-xs"
             >
-              <ArrowUpDown
-                className="h-4 w-4 transition-transform duration-300 ease-out"
-                style={{ transform: `rotate(${swappedCount * 180}deg)` }}
-              />
+              <Search className="h-4 w-4" />
+              Find Student Rides
             </button>
+          </form>
+        ) : (
+          <div className="card-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5 shadow-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-extrabold text-[var(--text-ink)]">
+                  Empty seats on your commute?
+                </p>
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Tap A &amp; B on the Bengaluru map, pick open seats, and
+                  automatically split fuel costs fairly with classmates.
+                </p>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]">
+                <Fuel className="h-5 w-5" />
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 p-3 text-xs">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Fuel Split Formula
+                </p>
+                <p className="font-mono font-bold text-[var(--text-ink)] mt-0.5">
+                  Car ₹8/km · Bike ₹3.5/km
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Verification
+                </p>
+                <p className="font-bold text-[var(--verified-green)] mt-0.5">
+                  College ID Peers
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/offer"
+              className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] shadow-xs"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Pin Route &amp; Offer Seats
+            </Link>
           </div>
-
-          <button
-            type="submit"
-            className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] shadow-xs"
-          >
-            <Search className="h-4 w-4" />
-            Find Open Rides
-          </button>
-        </form>
-
-        {/* Thumb-Friendly Quick Shortcut Strip */}
-        <div className="grid grid-cols-3 gap-2">
-          <Link
-            href="/find"
-            className="btn-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-[var(--text-ink)]"
-          >
-            <Compass className="h-3.5 w-3.5 text-[var(--accent-signal)] shrink-0" />
-            Browse
-          </Link>
-          <Link
-            href="/offer"
-            className="btn-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-[var(--text-ink)]"
-          >
-            <Car className="h-3.5 w-3.5 text-[var(--accent-signal)] shrink-0" />
-            Offer Seat
-          </Link>
-          <Link
-            href="/trips"
-            className="btn-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-[var(--text-ink)]"
-          >
-            <Ticket className="h-3.5 w-3.5 text-[var(--verified-green)] shrink-0" />
-            My Trips
-          </Link>
-        </div>
+        )}
       </section>
 
-      {/* Horizontal Snap Carousel of Live Campus Corridors */}
-      <section className="space-y-3">
+      {/* Horizontal Snap Carousel — Live Campus Corridors */}
+      <section className="space-y-2.5">
         <div className="flex items-end justify-between">
           <div>
             <h2 className="text-base font-extrabold tracking-[-0.02em]">
-              Live Campus Corridors
+              Popular Campus Corridors
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Swipe corridors and tap to view open seats.
+              Swipe and tap any route to view live peer rides.
             </p>
           </div>
           <Link
             href="/find"
             className="text-xs font-bold text-[var(--accent-signal)] inline-flex items-center gap-1 min-h-[32px]"
           >
-            All rides
+            See all
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -240,7 +328,7 @@ export function HomeCommandHub() {
                 key={corridor.id}
                 href={href}
                 style={{ animationDelay: `${idx * 40}ms` }}
-                className="animate-fade-up card-lift snap-start shrink-0 w-[276px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-3"
+                className="animate-fade-up card-lift snap-start shrink-0 w-[272px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--text-muted)]">
@@ -250,8 +338,9 @@ export function HomeCommandHub() {
                     <span className="font-mono text-lg font-extrabold text-[var(--text-ink)]">
                       {corridor.fareInr}
                     </span>
-                    <span className="block text-[10px] text-[var(--text-muted)]">
-                      est. split
+                    <span className="inline-flex items-center gap-0.5 ml-1 rounded-full bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      {corridor.autoCompare}
                     </span>
                   </div>
                 </div>
@@ -277,7 +366,7 @@ export function HomeCommandHub() {
                     {corridor.distanceKm} · {corridor.durationMin}
                   </span>
                   <span className="inline-flex items-center gap-1 font-sans font-bold text-[var(--accent-signal)]">
-                    Open <ArrowRight className="h-3 w-3" />
+                    Check seats <ArrowRight className="h-3 w-3" />
                   </span>
                 </div>
               </Link>
@@ -286,39 +375,28 @@ export function HomeCommandHub() {
         </div>
       </section>
 
-      {/* Compact Driver CTA & Safety Assurance Strip */}
-      <section className="space-y-3">
+      {/* @username Emergency Safety Circle Quick Link */}
+      <section>
         <Link
-          href="/offer"
-          className="card-lift flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4"
+          href="/profile#sos-circle"
+          className="card-lift flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-signal)]">
-              <Car className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <ShieldAlert className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[var(--text-ink)]">
-                Driving to college today?
+              <p className="text-xs font-bold text-[var(--text-ink)]">
+                @username SOS Safety Circle
               </p>
-              <p className="text-xs text-[var(--text-muted)] line-clamp-2">
-                Post empty seats in 20 seconds and split fuel fairly.
+              <p className="text-[11px] text-[var(--text-muted)] truncate">
+                Add classmates by @username to receive live SOS alerts &amp;
+                rings in-app.
               </p>
             </div>
           </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)] text-white">
-            <ArrowRight className="h-4 w-4" />
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
         </Link>
-
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-[11px] font-medium text-[var(--text-muted)]">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--verified-green)] shrink-0" />
-            College ID &amp; Women-Only filters
-          </span>
-          <span className="font-mono font-bold text-[var(--text-ink)]">
-            2s Hold SOS
-          </span>
-        </div>
       </section>
     </div>
   );

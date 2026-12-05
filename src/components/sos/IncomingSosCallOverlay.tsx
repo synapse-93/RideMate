@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { RideMap } from "@/components/map/RideMap";
+import { getInitials, shortPlace } from "@/lib/format";
 import {
   startSosRingtone,
   stopSosRingtone,
@@ -46,13 +47,6 @@ interface IncomingSosAlert {
 
 interface IncomingSosCallOverlayProps {
   authenticated: boolean;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "SO";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function formatDurationMMSS(seconds: number): string {
@@ -278,8 +272,8 @@ export function IncomingSosCallOverlay({
                   In Active Ride · {activeAcknowledged.ride.driverName}
                 </p>
                 <p className="text-zinc-300">
-                  {activeAcknowledged.ride.originLabel.split(",")[0]} →{" "}
-                  {activeAcknowledged.ride.destLabel.split(",")[0]}
+                  {shortPlace(activeAcknowledged.ride.originLabel)} →{" "}
+                  {shortPlace(activeAcknowledged.ride.destLabel)}
                 </p>
                 {activeAcknowledged.ride.vehicleModel && (
                   <p className="font-mono text-zinc-400">
@@ -363,7 +357,7 @@ export function IncomingSosCallOverlay({
               style={{ animationDelay: "1.4s" }}
             />
             <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-[#FF5A26] text-2xl font-extrabold shadow-2xl">
-              {getInitials(activeIncoming.sender.fullName)}
+              {getInitials(activeIncoming.sender.fullName, "SO")}
             </div>
           </div>
 
@@ -383,8 +377,8 @@ export function IncomingSosCallOverlay({
             {activeIncoming.ride && (
               <div className="mt-2 rounded-2xl border border-white/15 bg-black/30 px-4 py-2.5 text-xs text-zinc-200 space-y-0.5">
                 <p className="font-bold">
-                  {activeIncoming.ride.originLabel.split(",")[0]} →{" "}
-                  {activeIncoming.ride.destLabel.split(",")[0]}
+                  {shortPlace(activeIncoming.ride.originLabel)} →{" "}
+                  {shortPlace(activeIncoming.ride.destLabel)}
                 </p>
                 {activeIncoming.ride.vehicleModel && (
                   <p className="font-mono text-[11px] text-zinc-400">

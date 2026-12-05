@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, Check, Flag, ShieldCheck, X } from "lucide-react";
+import { shortPlace } from "@/lib/format";
 
 interface VerificationUser {
   id: string;
@@ -284,8 +285,8 @@ export default function AdminPage() {
                       href={`/rides/${rep.ride.id}`}
                       className="inline-block text-xs font-bold text-[var(--accent-signal)] underline pt-0.5"
                     >
-                      Open ride: {rep.ride.originLabel.split(",")[0]} →{" "}
-                      {rep.ride.destLabel.split(",")[0]}
+                      Open ride: {shortPlace(rep.ride.originLabel)} →{" "}
+                      {shortPlace(rep.ride.destLabel)}
                     </Link>
                   )}
                 </div>

@@ -30,22 +30,38 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const contacts = await prisma.trustedContact.findMany({
-    where: { userId: user.id },
-    include: {
-      contactUser: {
-        select: {
-          id: true,
-          username: true,
-          fullName: true,
-          idVerificationStatus: true,
+  const [contacts, trustedBy] = await Promise.all([
+    prisma.trustedContact.findMany({
+      where: { userId: user.id },
+      include: {
+        contactUser: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            idVerificationStatus: true,
+          },
         },
       },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.trustedContact.findMany({
+      where: { contactUserId: user.id, status: "ACTIVE" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            idVerificationStatus: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
 
-  return NextResponse.json({ contacts });
+  return NextResponse.json({ contacts, trustedBy });
 }
 
 export async function POST(request: Request) {

@@ -6,7 +6,6 @@ import {
   ArrowRight,
   BadgeCheck,
   Clock,
-  PlusCircle,
   Route,
   Shield,
   Sparkles,
@@ -14,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost";
+import { deriveBoardingPin, shortPlace } from "@/lib/format";
 import { HoldSosButton } from "@/components/sos/HoldSosButton";
 
 interface OfferedRide {
@@ -63,10 +63,6 @@ interface RequestedRide {
       vehicleType: string;
     };
   };
-}
-
-function shortPlace(label: string): string {
-  return label.split(",")[0]?.trim() || label;
 }
 
 function statusBadgeClass(status: string): string {
@@ -158,6 +154,14 @@ export default function TripsPage() {
     )?.ride ??
     null;
 
+  const totalSavedInr = requested
+    .filter((r) => r.status === "ACCEPTED" || r.ride.status === "COMPLETED")
+    .reduce(
+      (sum, r) =>
+        sum + Math.max(0, Math.round(r.ride.distanceKm * 15) - r.ride.costPerSeatInr),
+      0
+    );
+
   return (
     <div className="space-y-4">
       <div className="flex items-end justify-between gap-2">
@@ -167,16 +171,16 @@ export default function TripsPage() {
             My Trips
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Track seats, coordinate pickups, and settle fuel splits.
+            Track boarding PINs, pickups, and fair fuel splits.
           </p>
         </div>
-        <Link
-          href="/offer"
-          className="btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white"
-        >
-          <PlusCircle className="h-3.5 w-3.5" />
-          Offer
-        </Link>
+
+        {totalSavedInr > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
+            <Sparkles className="h-3 w-3" />
+            Saved ₹{totalSavedInr}
+          </span>
+        )}
       </div>
 
       {activeInProgressRide && (
@@ -201,7 +205,7 @@ export default function TripsPage() {
           onClick={() => setTab("REQUESTED")}
           className={`btn-press min-h-[42px] rounded-xl text-xs font-bold ${
             tab === "REQUESTED"
-              ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
+              ? "pill-settle bg-[var(--text-ink)] text-[var(--bg-surface)]"
               : "text-[var(--text-muted)]"
           }`}
         >
@@ -212,7 +216,7 @@ export default function TripsPage() {
           onClick={() => setTab("OFFERED")}
           className={`btn-press min-h-[42px] rounded-xl text-xs font-bold ${
             tab === "OFFERED"
-              ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
+              ? "pill-settle bg-[var(--text-ink)] text-[var(--bg-surface)]"
               : "text-[var(--text-muted)]"
           }`}
         >
@@ -266,6 +270,11 @@ export default function TripsPage() {
                         >
                           {req.ride.status.replace("_", " ")}
                         </span>
+                        {req.status === "ACCEPTED" && (
+                          <span className="rounded-full bg-[var(--text-ink)] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--bg-surface)]">
+                            PIN · {deriveBoardingPin(req.id)}
+                          </span>
+                        )}
                         {autoSavings > 20 && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
                             <Sparkles className="h-3 w-3" />

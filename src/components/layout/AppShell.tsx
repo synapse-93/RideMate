@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -16,9 +17,9 @@ import {
   Compass,
   Home,
   LogIn,
-  LogOut,
   Moon,
   PlusCircle,
+  ShieldAlert,
   ShieldCheck,
   Sun,
   Ticket,
@@ -26,7 +27,9 @@ import {
   X,
 } from "lucide-react";
 import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
-import { unlockAudio } from "@/lib/sosAudio";
+import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { playHornEasterEgg, unlockAudio } from "@/lib/sosAudio";
+import { formatRelativeTime } from "@/lib/format";
 
 export interface NavUser {
   id: string;
@@ -57,12 +60,11 @@ const MOBILE_TAB_ITEMS = [
   { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "RM";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+const BLR_EASTER_LINES = [
+  "Silk Board signal cleared! (Just kidding, +35 min ETA)",
+  "Namma Campus Transit unlocked: zero surge, 100% fuel split.",
+  "Two-wheeler mode engaged — weave safely through ORR!",
+] as const;
 
 interface AppShellProps {
   children: ReactNode;
@@ -80,6 +82,12 @@ export function AppShell({ children }: AppShellProps) {
   const [user, setUser] = useState<NavUser | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
+
+  // Subtle 5-tap Car logo Easter egg state
+  const tapCountRef = useRef(0);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [easterToast, setEasterToast] = useState<string | null>(null);
+  const [easterConfetti, setEasterConfetti] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -170,6 +178,25 @@ export function AppShell({ children }: AppShellProps) {
   const activeNotifications = user ? notifications : [];
   const unreadCount = activeNotifications.filter((n) => !n.read).length;
 
+  function handleBrandTap(): void {
+    tapCountRef.current += 1;
+    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = setTimeout(() => {
+      tapCountRef.current = 0;
+    }, 1600);
+
+    if (tapCountRef.current >= 5) {
+      tapCountRef.current = 0;
+      const line =
+        BLR_EASTER_LINES[Math.floor(Math.random() * BLR_EASTER_LINES.length)];
+      setEasterToast(line);
+      setEasterConfetti(true);
+      void playHornEasterEgg();
+      setTimeout(() => setEasterConfetti(false), 1200);
+      setTimeout(() => setEasterToast(null), 3600);
+    }
+  }
+
   async function handleMarkAllRead(): Promise<void> {
     try {
       await fetch("/api/notifications", {
@@ -204,14 +231,6 @@ export function AppShell({ children }: AppShellProps) {
     }
   }
 
-  async function handleLogout(): Promise<void> {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setNotifications([]);
-    router.push("/");
-    router.refresh();
-  }
-
   function isActive(href: string): boolean {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -222,13 +241,24 @@ export function AppShell({ children }: AppShellProps) {
       {/* Strict Mobile-Only App Frame (430px max everywhere) */}
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)] min-[480px]:shadow-[0_0_48px_-16px_rgba(20,21,23,0.16)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
+        <ConfettiBurst active={easterConfetti} />
 
-        {/* Compact Mobile Top App Bar (56px + safe area) */}
-        <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-md">
+        {/* Subtle Easter Egg Pill Toast */}
+        {easterToast && (
+          <div className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto flex max-w-[400px] justify-center px-4">
+            <div className="animate-fade-up rounded-2xl border border-[var(--accent-signal)]/40 bg-[var(--text-ink)] px-3.5 py-2 text-center text-xs font-semibold text-[var(--bg-surface)] shadow-xl">
+              {easterToast}
+            </div>
+          </div>
+        )}
+
+        {/* Clean Mobile Header (Zero duplicate Profile/Sign-out buttons) */}
+        <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-md">
           <div className="flex h-14 items-center justify-between px-4">
             <div className="flex items-center gap-2 min-w-0">
               <Link
                 href="/"
+                onClick={handleBrandTap}
                 className="btn-press flex items-center gap-2 font-extrabold tracking-tight text-base"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white shadow-xs">
@@ -252,7 +282,7 @@ export function AppShell({ children }: AppShellProps) {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               {user && (
                 <button
                   type="button"
@@ -285,32 +315,7 @@ export function AppShell({ children }: AppShellProps) {
                 )}
               </button>
 
-              {user ? (
-                <div className="flex items-center gap-1.5">
-                  <Link
-                    href="/profile"
-                    aria-label="Open profile"
-                    className={`btn-press flex h-10 items-center gap-1.5 rounded-full border pl-1 pr-2.5 text-xs font-semibold ${
-                      isActive("/profile")
-                        ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/10 text-[var(--text-ink)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                    }`}
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--text-ink)] text-[11px] font-bold text-[var(--bg-surface)]">
-                      {getInitials(user.fullName)}
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleLogout()}
-                    aria-label="Sign out"
-                    title="Sign out"
-                    className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] active:text-rose-600"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
+              {!user && (
                 <Link
                   href="/login"
                   className="btn-press inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white shadow-xs"
@@ -363,31 +368,50 @@ export function AppShell({ children }: AppShellProps) {
               <div className="sheet-scroll max-h-[60dvh] divide-y divide-[var(--border-subtle)] pb-4">
                 {activeNotifications.length === 0 ? (
                   <div className="px-4 py-10 text-center text-xs text-[var(--text-muted)]">
-                    All caught up. Ride alerts show up here.
+                    All caught up. Ride alerts and @username SOS pings show up
+                    here.
                   </div>
                 ) : (
-                  activeNotifications.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => void handleNotificationClick(item)}
-                      className={`btn-press w-full min-h-[56px] text-left px-4 py-3.5 transition-colors ${
-                        !item.read ? "bg-[var(--accent-signal)]/[0.06]" : ""
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-bold text-[var(--text-ink)]">
-                          {item.title}
+                  activeNotifications.map((item) => {
+                    const isSos =
+                      item.type === "SOS_ALERT" ||
+                      item.type === "SOS_ACKNOWLEDGED";
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => void handleNotificationClick(item)}
+                        className={`btn-press w-full min-h-[56px] text-left px-4 py-3.5 transition-colors ${
+                          isSos
+                            ? "bg-rose-500/[0.08]"
+                            : !item.read
+                            ? "bg-[var(--accent-signal)]/[0.06]"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p
+                            className={`text-sm font-bold flex items-center gap-1.5 ${
+                              isSos
+                                ? "text-rose-600 dark:text-rose-300"
+                                : "text-[var(--text-ink)]"
+                            }`}
+                          >
+                            {isSos && (
+                              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            <span>{item.title}</span>
+                          </p>
+                          <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-2">
+                          {item.body}
                         </p>
-                        {!item.read && (
-                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-signal)]" />
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-2">
-                        {item.body}
-                      </p>
-                    </button>
-                  ))
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -399,7 +423,7 @@ export function AppShell({ children }: AppShellProps) {
           {children}
         </main>
 
-        {/* Persistent Thumb-Zone Bottom Tab Bar (Always Active Across Mobile & Desktop Frame) */}
+        {/* Persistent Thumb-Zone Bottom Tab Bar */}
         <nav
           aria-label="Primary app navigation"
           className="fixed bottom-0 inset-x-0 z-40 mx-auto w-full max-w-[430px] pb-safe border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md min-[480px]:border-x"
@@ -420,7 +444,7 @@ export function AppShell({ children }: AppShellProps) {
                 >
                   <span
                     className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                      active ? "pop-spring bg-[var(--accent-signal)]/12" : ""
+                      active ? "pill-settle bg-[var(--accent-signal)]/12" : ""
                     }`}
                   >
                     <Icon className="h-[18px] w-[18px]" />

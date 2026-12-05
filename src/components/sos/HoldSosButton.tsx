@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Radio, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Plus, Radio, ShieldAlert, X } from "lucide-react";
 
 interface SosDeliveryItem {
   id: string;
@@ -21,6 +21,12 @@ export interface LiveSosState {
   lng: number;
   createdAt: string;
   deliveries: SosDeliveryItem[];
+}
+
+interface QuickUserSuggestion {
+  id: string;
+  username: string | null;
+  fullName: string;
 }
 
 interface HoldSosButtonProps {
@@ -91,6 +97,13 @@ export function HoldSosButton({
   const [localSos, setLocalSos] = useState<LiveSosState | null>(null);
   const [resolvedIds, setResolvedIds] = useState<Record<string, boolean>>({});
 
+  // Saved + ad-hoc @username emergency recipients
+  const [savedHandles, setSavedHandles] = useState<string[]>([]);
+  const [extraHandles, setExtraHandles] = useState<string[]>([]);
+  const [handleDraft, setHandleDraft] = useState("");
+  const [suggestions, setSuggestions] = useState<QuickUserSuggestion[]>([]);
+  const [warningNote, setWarningNote] = useState<string | null>(null);
+
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
   const firedRef = useRef<boolean>(false);
@@ -104,6 +117,75 @@ export function HoldSosButton({
     !resolvedIds[candidateSos.id]
       ? candidateSos
       : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadContacts(): Promise<void> {
+      try {
+        const res = await fetch("/api/contacts", { cache: "no-store" });
+        if (!cancelled && res.ok) {
+          const data = (await res.json()) as {
+            contacts?: Array<{
+              contactUser: { username: string | null };
+            }>;
+          };
+          const handles = (data.contacts ?? [])
+            .map((c) => c.contactUser.username)
+            .filter((u): u is string => Boolean(u));
+          setSavedHandles(handles);
+        }
+      } catch {
+        // Ignore transient fetch failure
+      }
+    }
+    void loadContacts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const q = handleDraft.trim().replace(/^@+/, "").toLowerCase();
+    if (q.length < 1) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/users/search?q=${encodeURIComponent(q)}`,
+          { cache: "no-store" }
+        );
+        if (!cancelled && res.ok) {
+          const data = (await res.json()) as { users?: QuickUserSuggestion[] };
+          setSuggestions(data.users ?? []);
+        }
+      } catch {
+        // Ignore
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [handleDraft]);
+
+  const visibleSuggestions =
+    handleDraft.trim().replace(/^@+/, "").length >= 1 ? suggestions : [];
+
+  function addExtraHandle(raw: string): void {
+    const cleaned = raw.trim().replace(/^@+/, "").toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(cleaned)) {
+      setError("Enter a valid @username (3–20 lowercase chars).");
+      return;
+    }
+    setError(null);
+    if (!extraHandles.includes(cleaned) && !savedHandles.includes(cleaned)) {
+      setExtraHandles((prev) => [...prev, cleaned].slice(0, 5));
+    }
+    setHandleDraft("");
+    setSuggestions([]);
+  }
 
   const pollSosReceipts = useCallback(async (sosId: string) => {
     try {
@@ -135,6 +217,7 @@ export function HoldSosButton({
   const fireSos = useCallback(async () => {
     setSending(true);
     setError(null);
+    setWarningNote(null);
     if (
       typeof navigator !== "undefined" &&
       typeof navigator.vibrate === "function"
@@ -156,6 +239,7 @@ export function HoldSosButton({
           lat: coords.lat,
           lng: coords.lng,
           accuracyMeters: coords.accuracyMeters,
+          targetUsernames: extraHandles.length > 0 ? extraHandles : undefined,
           note: rideId
             ? "Hold-to-SOS alert triggered during active ride."
             : "Hold-to-SOS alert triggered from Trips.",
@@ -163,11 +247,17 @@ export function HoldSosButton({
       });
       const data = (await res.json()) as {
         sosEvent?: LiveSosState;
+        unmatchedUsernames?: string[];
         error?: string;
       };
       if (!res.ok || !data.sosEvent) {
         setError(data.error ?? "Could not send SOS alert.");
         return;
+      }
+      if (data.unmatchedUsernames && data.unmatchedUsernames.length > 0) {
+        setWarningNote(
+          `Not found: ${data.unmatchedUsernames.map((u) => `@${u}`).join(", ")}`
+        );
       }
       setLocalSos(data.sosEvent);
       onTriggered?.(data.sosEvent);
@@ -176,7 +266,7 @@ export function HoldSosButton({
     } finally {
       setSending(false);
     }
-  }, [fallbackLat, fallbackLng, onTriggered, rideId]);
+  }, [extraHandles, fallbackLat, fallbackLng, onTriggered, rideId]);
 
   function stopHold(): void {
     setHolding(false);
@@ -226,7 +316,7 @@ export function HoldSosButton({
   const strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - progress);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div
         className={`rounded-2xl border border-rose-500/35 bg-[var(--bg-surface)] ${
           compact ? "p-3.5" : "p-4"
@@ -243,9 +333,95 @@ export function HoldSosButton({
             </span>
           </div>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Press &amp; hold for 2 seconds to ring your @username trusted
-            contacts &amp; co-riders.
+            Hold 2s to ring your Safety Circle &amp; co-riders in-app, or ping
+            any student by @username below.
           </p>
+        </div>
+
+        {/* Saved + On-the-spot @username SOS targets */}
+        {(savedHandles.length > 0 || extraHandles.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {savedHandles.map((handle) => (
+              <span
+                key={`saved-${handle}`}
+                className="rounded-full bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-rose-700 dark:text-rose-300"
+              >
+                @{handle}
+              </span>
+            ))}
+            {extraHandles.map((handle) => (
+              <button
+                key={`extra-${handle}`}
+                type="button"
+                onClick={() =>
+                  setExtraHandles((prev) => prev.filter((h) => h !== handle))
+                }
+                className="btn-press inline-flex items-center gap-1 rounded-full bg-[var(--accent-signal)]/12 border border-[var(--accent-signal)]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-signal)]"
+              >
+                @{handle}
+                <X className="h-3 w-3" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="relative">
+          <div className="flex gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[var(--text-muted)]">
+                @
+              </span>
+              <input
+                type="text"
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={handleDraft}
+                onChange={(e) =>
+                  setHandleDraft(
+                    e.target.value.replace(/[^a-zA-Z0-9_@]/g, "").toLowerCase()
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && handleDraft.trim().length >= 3) {
+                    e.preventDefault();
+                    addExtraHandle(handleDraft);
+                  }
+                }}
+                placeholder="Ping extra @username (optional)"
+                className="w-full min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 pl-7 pr-3 py-1.5 font-mono text-base outline-none focus:border-rose-500 focus:bg-[var(--bg-surface)]"
+              />
+            </div>
+            {handleDraft.trim().replace(/^@+/, "").length >= 3 && (
+              <button
+                type="button"
+                onClick={() => addExtraHandle(handleDraft)}
+                aria-label="Add @username to SOS alert"
+                className="btn-press flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl bg-[var(--text-ink)] text-[var(--bg-surface)]"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {visibleSuggestions.length > 0 && (
+            <div className="animate-fade-up absolute left-0 right-0 z-30 mt-1 max-h-40 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] shadow-lg">
+              {visibleSuggestions.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => u.username && addExtraHandle(u.username)}
+                  className="btn-press flex w-full min-h-[40px] items-center justify-between px-3 py-1.5 text-left text-xs"
+                >
+                  <span className="font-bold truncate">{u.fullName}</span>
+                  {u.username && (
+                    <span className="font-mono text-[11px] text-[var(--accent-signal)]">
+                      @{u.username}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <button
@@ -289,7 +465,7 @@ export function HoldSosButton({
           <span className="text-left">
             <span className="block text-sm">
               {sending
-                ? "Calling Contacts…"
+                ? "Ringing Contacts…"
                 : holding
                 ? "Keep Holding…"
                 : "Hold 2s for Emergency SOS"}
@@ -306,13 +482,18 @@ export function HoldSosButton({
           {error}
         </p>
       )}
+      {warningNote && (
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+          {warningNote}
+        </p>
+      )}
 
       {activeSos && (
         <div className="card-enter rounded-2xl border border-rose-500/40 bg-rose-500/[0.06] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-700 dark:text-rose-300">
               <Radio className="h-4 w-4 animate-pulse shrink-0" />
-              SOS Receipts ({activeSos.status})
+              Live SOS Receipts ({activeSos.status})
             </div>
             <button
               type="button"
@@ -325,7 +506,7 @@ export function HoldSosButton({
 
           {activeSos.deliveries.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
-              SOS logged! Add @username trusted contacts in Profile to ring
+              SOS logged! Add @username contacts in Profile or above to ring
               friends directly.
             </p>
           ) : (

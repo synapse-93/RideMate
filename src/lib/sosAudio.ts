@@ -141,3 +141,35 @@ export function stopSosRingtone(): void {
     }
   }
 }
+
+/**
+ * Plays a gentle, short double-beep scooter chime for the subtle header logo Easter egg.
+ */
+export async function playHornEasterEgg(): Promise<void> {
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) return;
+  try {
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
+    if (ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    for (const offset of [0, 0.16]) {
+      const start = now + offset;
+      const stop = start + 0.09;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(offset === 0 ? 587.33 : 783.99, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(stop);
+    }
+  } catch {
+    // Ignore unsupported audio contexts
+  }
+}

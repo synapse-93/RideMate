@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -16,15 +17,18 @@ import {
   GraduationCap,
   ImagePlus,
   Lock,
+  LogOut,
   Phone,
   Save,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
   UserPlus,
 } from "lucide-react";
+import { getInitials } from "@/lib/format";
 
 interface ProfileUser {
   id: string;
@@ -67,14 +71,19 @@ interface SearchStudentResult {
   idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "ST";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+interface ReverseTrustedItem {
+  id: string;
+  relationLabel: string;
+  user: {
+    id: string;
+    username: string | null;
+    fullName: string;
+    idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  };
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -97,6 +106,7 @@ export default function ProfilePage() {
   const [trustedContacts, setTrustedContacts] = useState<TrustedContactItem[]>(
     []
   );
+  const [trustedBy, setTrustedBy] = useState<ReverseTrustedItem[]>([]);
   const [contactSearch, setContactSearch] = useState("");
   const [searchResults, setSearchResults] = useState<SearchStudentResult[]>([]);
   const [contactBusy, setContactBusy] = useState(false);
@@ -138,8 +148,10 @@ export default function ProfilePage() {
         if (contactsRes.ok) {
           const cData = (await contactsRes.json()) as {
             contacts: TrustedContactItem[];
+            trustedBy?: ReverseTrustedItem[];
           };
           setTrustedContacts(cData.contacts ?? []);
+          setTrustedBy(cData.trustedBy ?? []);
         }
       } catch {
         if (!cancelled) setError("Unable to load profile.");
@@ -251,6 +263,12 @@ export default function ProfilePage() {
       }
     };
     reader.readAsDataURL(file);
+  }
+
+  async function handleLogout(): Promise<void> {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/");
+    router.refresh();
   }
 
   async function handleSave(e: FormEvent): Promise<void> {
@@ -557,7 +575,10 @@ export default function ProfilePage() {
         </section>
 
         {/* Trusted @username SOS Contacts */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5">
+        <section
+          id="sos-circle"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5"
+        >
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-bold text-sm flex items-center gap-1.5">
@@ -683,6 +704,30 @@ export default function ProfilePage() {
             </div>
           )}
 
+          {trustedBy.length > 0 && (
+            <div className="rounded-xl border border-[var(--verified-green)]/25 bg-[var(--verified-green)]/[0.06] p-3 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--verified-green)] flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Students Who Trust You ({trustedBy.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {trustedBy.map((item) => (
+                  <span
+                    key={item.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--verified-green)]/25 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-ink)]"
+                  >
+                    {item.user.fullName.split(" ")[0]}
+                    {item.user.username && (
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                        @{item.user.username}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Fallback Guardian Phone */}
           <div className="border-t border-dashed border-[var(--border-subtle)] pt-3 space-y-2.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
@@ -783,6 +828,15 @@ export default function ProfilePage() {
           {saving ? "Saving…" : "Save Profile"}
         </button>
       </form>
+
+      <button
+        type="button"
+        onClick={() => void handleLogout()}
+        className="btn-press flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/[0.06] px-6 text-xs font-bold text-rose-600 dark:text-rose-300"
+      >
+        <LogOut className="h-4 w-4" />
+        Sign out of RideMate
+      </button>
     </div>
   );
 }
