@@ -263,9 +263,9 @@ export default function OfferRidePage() {
       <ConfettiBurst active={showConfetti} />
 
       {/* Full-Bleed Map-First Viewport */}
-      <div className="relative -mx-4 -mt-4">
-        {/* Top-Right Pin Mode Switcher (clear of Leaflet top-left + / - controls) */}
-        <div className="pointer-events-auto absolute top-3 right-3 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md p-1 shadow-md">
+      <div className="relative">
+        {/* Top-Right Pin Mode Switcher (clear of floating header & Leaflet zoom controls) */}
+        <div className="pointer-events-auto absolute top-[62px] right-3 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md p-1 shadow-md">
           <button
             type="button"
             onClick={() => setPickMode("ORIGIN")}
@@ -350,7 +350,7 @@ export default function OfferRidePage() {
       {/* Overlapping Tactile Mobile Offer Sheet */}
       <form
         onSubmit={handleSubmit}
-        className="relative z-20 -mx-4 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-4 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]"
+        className="relative z-20 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-4 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]"
       >
         <button
           type="button"

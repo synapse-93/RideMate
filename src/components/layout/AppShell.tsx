@@ -12,13 +12,13 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ArrowLeft,
   Bell,
   Car,
   Compass,
   Home,
   LogIn,
   Moon,
-  PlusCircle,
   ShieldAlert,
   ShieldCheck,
   Sun,
@@ -32,6 +32,7 @@ import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import {
   registerNotificationServiceWorker,
   showDeviceNotification,
+  subscribeToWebPush,
 } from "@/lib/notificationsClient";
 import {
   playHornEasterEgg,
@@ -64,9 +65,8 @@ interface NotificationItem {
 const MOBILE_TAB_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/find", label: "Find", icon: Compass },
-  { href: "/offer", label: "Offer", icon: PlusCircle },
   { href: "/trips", label: "Trips", icon: Ticket },
-  { href: "/profile", label: "Profile", icon: User },
+  { href: "/profile", label: "Account", icon: User },
 ] as const;
 
 const BLR_EASTER_LINES = [
@@ -74,6 +74,14 @@ const BLR_EASTER_LINES = [
   "Namma Campus Transit unlocked: zero surge, 100% fuel split.",
   "Two-wheeler mode engaged — weave safely through ORR!",
 ] as const;
+
+function isMapOverlayRoute(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/offer" ||
+    pathname.startsWith("/rides/")
+  );
+}
 
 interface AppShellProps {
   children: ReactNode;
@@ -105,6 +113,8 @@ export function AppShell({ children }: AppShellProps) {
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [easterToast, setEasterToast] = useState<string | null>(null);
   const [easterConfetti, setEasterConfetti] = useState(false);
+
+  const mapOverlayMode = isMapOverlayRoute(pathname);
 
   const handleIncomingNotificationBatch = useCallback(
     (incoming: NotificationItem[]) => {
@@ -214,6 +224,9 @@ export function AppShell({ children }: AppShellProps) {
         if (res.ok) {
           const data = (await res.json()) as { user: NavUser | null };
           setUser(data.user ?? null);
+          if (data.user) {
+            void subscribeToWebPush();
+          }
         } else {
           setUser(null);
         }
@@ -325,6 +338,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)] min-[480px]:shadow-[0_0_48px_-16px_rgba(20,21,23,0.16)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
         <PermissionsSheet
+          authenticated={Boolean(user)}
           externalOpen={permissionsOpen}
           onExternalClose={() => setPermissionsOpen(false)}
         />
@@ -393,28 +407,56 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        {/* Clean Mobile Header */}
-        <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-md">
+        {/* Uber/Rapido Mode-Aware Chrome: Floating over map pages, sticky bar on list pages */}
+        <header
+          className={
+            mapOverlayMode
+              ? "fixed top-0 inset-x-0 z-40 mx-auto w-full max-w-[430px] pt-safe pointer-events-none"
+              : "sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/94 backdrop-blur-md"
+          }
+        >
           <div className="flex h-14 items-center justify-between px-4">
-            <div className="flex items-center gap-2 min-w-0">
-              <Link
-                href="/"
-                onClick={handleBrandTap}
-                className="btn-press flex items-center gap-2 font-extrabold tracking-tight text-base"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white shadow-xs">
-                  <Car className="h-4 w-4 stroke-[2.4]" />
-                </span>
-                <span className="tracking-[-0.03em]">RideMate</span>
-              </Link>
+            <div className="pointer-events-auto flex items-center gap-2 min-w-0">
+              {pathname === "/" ? (
+                <Link
+                  href="/"
+                  onClick={handleBrandTap}
+                  className="btn-press flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md pl-1.5 pr-3.5 text-sm font-extrabold tracking-tight shadow-md"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)] text-white">
+                    <Car className="h-3.5 w-3.5 stroke-[2.4]" />
+                  </span>
+                  <span className="tracking-[-0.03em]">RideMate</span>
+                </Link>
+              ) : mapOverlayMode ? (
+                <button
+                  type="button"
+                  onClick={() => router.back()}
+                  aria-label="Go back"
+                  className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md text-[var(--text-ink)] shadow-md"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              ) : (
+                <Link
+                  href="/"
+                  onClick={handleBrandTap}
+                  className="btn-press flex items-center gap-2 font-extrabold tracking-tight text-base"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white shadow-xs">
+                    <Car className="h-4 w-4 stroke-[2.4]" />
+                  </span>
+                  <span className="tracking-[-0.03em]">RideMate</span>
+                </Link>
+              )}
 
               {user?.role === "ADMIN" && (
                 <Link
                   href="/admin"
-                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                  className={`btn-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold shadow-xs ${
                     isActive("/admin")
                       ? "bg-[var(--accent-signal)] text-white"
-                      : "border border-[var(--accent-signal)]/30 bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]"
+                      : "border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--accent-signal)]"
                   }`}
                 >
                   <ShieldCheck className="h-3 w-3" />
@@ -423,13 +465,15 @@ export function AppShell({ children }: AppShellProps) {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
               {user && (
                 <button
                   type="button"
                   onClick={() => setBellOpen((o) => !o)}
                   aria-label="Notifications"
-                  className="btn-press relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-subtle)]"
+                  className={`btn-press relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
+                    mapOverlayMode ? "shadow-md" : ""
+                  }`}
                 >
                   <Bell className="h-4 w-4 text-[var(--text-ink)]" />
                   {unreadCount > 0 && (
@@ -447,7 +491,9 @@ export function AppShell({ children }: AppShellProps) {
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
                 }
                 aria-label="Toggle color theme"
-                className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-subtle)]"
+                className={`btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
+                  mapOverlayMode ? "shadow-md" : ""
+                }`}
               >
                 {mounted && resolvedTheme === "dark" ? (
                   <Sun className="h-4 w-4 text-amber-400" />
@@ -456,10 +502,12 @@ export function AppShell({ children }: AppShellProps) {
                 )}
               </button>
 
-              {!user && (
+              {!user && pathname !== "/login" && (
                 <Link
                   href="/login"
-                  className="btn-press inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white shadow-xs"
+                  className={`btn-press inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white ${
+                    mapOverlayMode ? "shadow-md" : "shadow-xs"
+                  }`}
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Sign in
@@ -469,7 +517,7 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        {/* Notifications Mobile Slide-Up Sheet */}
+        {/* Notifications Slide-Up Sheet */}
         {bellOpen && user && (
           <div className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45 backdrop-blur-[2px]">
             <button
@@ -559,17 +607,23 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        {/* Mobile Scroll Content */}
-        <main className="flex-1 w-full px-4 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]">
+        {/* Main Content (Map-first pages go full-bleed top; standard pages keep clean top/side spacing) */}
+        <main
+          className={
+            mapOverlayMode
+              ? "flex-1 w-full pb-[calc(5rem+env(safe-area-inset-bottom,0px))]"
+              : "flex-1 w-full px-4 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]"
+          }
+        >
           {children}
         </main>
 
-        {/* Persistent Thumb-Zone Bottom Tab Bar */}
+        {/* Clean 4-Tab Uber/Rapido Thumb-Zone Bottom Bar */}
         <nav
           aria-label="Primary app navigation"
           className="fixed bottom-0 inset-x-0 z-40 mx-auto w-full max-w-[430px] pb-safe border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md min-[480px]:border-x"
         >
-          <div className="grid grid-cols-5 h-16">
+          <div className="grid grid-cols-4 h-16">
             {MOBILE_TAB_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -584,11 +638,11 @@ export function AppShell({ children }: AppShellProps) {
                   }`}
                 >
                   <span
-                    className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                       active ? "pill-settle bg-[var(--accent-signal)]/12" : ""
                     }`}
                   >
-                    <Icon className="h-[18px] w-[18px]" />
+                    <Icon className="h-[19px] w-[19px]" />
                   </span>
                   <span>{item.label}</span>
                 </Link>

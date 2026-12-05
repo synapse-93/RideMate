@@ -21,7 +21,7 @@ import {
   unlockAudio,
 } from "@/lib/sosAudio";
 
-interface IncomingSosAlert {
+export interface IncomingSosAlert {
   deliveryId: string;
   sosEventId: string;
   status: "SENT" | "ACKNOWLEDGED";
@@ -30,6 +30,7 @@ interface IncomingSosAlert {
   lng: number;
   accuracyMeters: number | null;
   note: string | null;
+  isTest?: boolean;
   sender: {
     id: string;
     fullName: string;
@@ -76,6 +77,27 @@ export function IncomingSosCallOverlay({
     mutedIdsRef.current = mutedIds;
   }, [mutedIds]);
 
+  useEffect(() => {
+    function handleTestCall(event: Event): void {
+      const custom = event as CustomEvent<IncomingSosAlert>;
+      if (custom.detail) {
+        setAcknowledgedAlert(null);
+        setIncomingAlert(custom.detail);
+        void showDeviceNotification({
+          title: `Incoming SOS Call: ${custom.detail.sender.fullName}`,
+          body: "Tap Answer & Locate to view live GPS location.",
+          url: "/trips",
+          tag: `sos-${custom.detail.sosEventId}`,
+          urgent: true,
+        });
+      }
+    }
+    window.addEventListener("ridemate:test-sos-call", handleTestCall);
+    return () => {
+      window.removeEventListener("ridemate:test-sos-call", handleTestCall);
+    };
+  }, []);
+
   const pollIncoming = useCallback(async () => {
     if (!authenticated) return;
     try {
@@ -102,7 +124,7 @@ export function IncomingSosCallOverlay({
           });
         }
       } else {
-        setIncomingAlert(null);
+        setIncomingAlert((prev) => (prev?.isTest ? prev : null));
       }
     } catch {
       // Ignore transient poll errors
@@ -195,10 +217,17 @@ export function IncomingSosCallOverlay({
     if (!incomingAlert || acking) return;
     setAcking(true);
     try {
+      stopSosRingtone();
+      if (incomingAlert.isTest) {
+        setAcknowledgedAlert(incomingAlert);
+        setMutedIds((prev) => ({ ...prev, [incomingAlert.sosEventId]: true }));
+        setIncomingAlert(null);
+        return;
+      }
+
       const res = await fetch(`/api/sos/${incomingAlert.sosEventId}/ack`, {
         method: "POST",
       });
-      stopSosRingtone();
       if (res.ok) {
         setAcknowledgedAlert(incomingAlert);
         setMutedIds((prev) => ({ ...prev, [incomingAlert.sosEventId]: true }));
@@ -209,7 +238,6 @@ export function IncomingSosCallOverlay({
     }
   }
 
-  // Live Emergency Location Sheet after acknowledging (430px mobile frame)
   if (activeAcknowledged) {
     const googleMapsUrl = `https://maps.google.com/?q=${activeAcknowledged.lat},${activeAcknowledged.lng}`;
     return (
@@ -222,7 +250,9 @@ export function IncomingSosCallOverlay({
               </span>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  SOS Acknowledged · Live Location
+                  {activeAcknowledged.isTest
+                    ? "Test SOS Answered · Live Pin"
+                    : "SOS Acknowledged · Live Location"}
                 </p>
                 <p className="text-sm font-extrabold truncate">
                   {activeAcknowledged.sender.fullName}{" "}
@@ -349,18 +379,16 @@ export function IncomingSosCallOverlay({
       className="fixed inset-0 z-[100] flex justify-center bg-black/85"
     >
       <div className="flex w-full max-w-[430px] flex-col justify-between bg-gradient-to-b from-[#1B0B10] via-[#2A0B14] to-[#0E1015] text-white pt-safe pb-safe px-6 py-8 overflow-hidden min-[480px]:border-x min-[480px]:border-white/10">
-        {/* Top Status Pill + Elapsed Call Timer */}
         <div className="flex flex-col items-center gap-2 pt-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/20 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-rose-200">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
-            EMERGENCY SOS CALL
+            {activeIncoming.isTest ? "TEST SOS CALL" : "EMERGENCY SOS CALL"}
           </div>
           <span className="font-mono text-sm font-bold tracking-wider text-rose-200/80">
             {formatDurationMMSS(elapsedSec)}
           </span>
         </div>
 
-        {/* Center Caller Avatar with 3 Expanding Concentric Radar Rings */}
         <div className="flex flex-col items-center text-center space-y-5 my-auto">
           <div className="relative flex h-40 w-40 items-center justify-center">
             <span className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35" />
@@ -420,18 +448,17 @@ export function IncomingSosCallOverlay({
           )}
         </div>
 
-        {/* Bottom Dual 64px Call Action Buttons */}
         <div className="mx-auto flex w-full max-w-xs items-center justify-between pb-4">
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={handleMuteDismiss}
-              aria-label="Mute and minimize SOS alert"
+              aria-label="Decline or mute SOS alert"
               className="btn-press flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-zinc-800/90 text-white shadow-lg"
             >
               <VolumeX className="h-7 w-7" />
             </button>
-            <span className="text-xs font-semibold text-zinc-300">Mute</span>
+            <span className="text-xs font-semibold text-zinc-300">Decline</span>
           </div>
 
           <div className="flex flex-col items-center gap-2">
@@ -439,14 +466,14 @@ export function IncomingSosCallOverlay({
               type="button"
               disabled={acking}
               onClick={() => void handleAcknowledgeAndLocate()}
-              aria-label="Acknowledge SOS and view location"
+              aria-label="Answer SOS and view location"
               className="btn-press relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl disabled:opacity-60"
             >
               <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-40" />
               <PhoneCall className="relative h-7 w-7" />
             </button>
             <span className="text-xs font-bold text-emerald-300">
-              {acking ? "Connecting…" : "Acknowledge & Locate"}
+              {acking ? "Connecting…" : "Answer & Locate"}
             </span>
           </div>
         </div>

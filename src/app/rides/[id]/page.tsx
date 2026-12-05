@@ -650,8 +650,8 @@ export default function RideDetailPage() {
       <ConfettiBurst active={showConfetti} />
 
       {/* Full-Bleed Map Viewport */}
-      <div className="relative -mx-4 -mt-4">
-        <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5">
+      <div className="relative">
+        <div className="pointer-events-auto absolute top-[62px] right-3 z-20 flex items-center gap-1.5">
           {isSosParticipant && ride.status !== "CANCELLED" && (
             <button
               type="button"
@@ -745,7 +745,7 @@ export default function RideDetailPage() {
       </div>
 
       {/* Unstacked Bottom Sheet */}
-      <div className="relative z-20 -mx-4 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-5 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]">
+      <div className="relative z-20 -mt-5 rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-5 shadow-[0_-10px_28px_-16px_rgba(20,21,23,0.18)]">
         <button
           type="button"
           onClick={() => setMapExpanded((v) => !v)}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
@@ -100,7 +101,16 @@ export async function PATCH(
           },
         });
 
-        return { request: updatedRequest, status: 200 as const };
+        return {
+          request: updatedRequest,
+          push: {
+            userId: reqRecord.passengerId,
+            title: "Seat Request Accepted!",
+            body: `Your seat for ${reqRecord.ride.destLabel.split(",")[0]} has been confirmed.`,
+            url: `/rides/${reqRecord.rideId}`,
+          },
+          status: 200 as const,
+        };
       }
 
       if (action === "REJECT") {
@@ -140,7 +150,16 @@ export async function PATCH(
           },
         });
 
-        return { request: updatedRequest, status: 200 as const };
+        return {
+          request: updatedRequest,
+          push: {
+            userId: reqRecord.passengerId,
+            title: "Seat Request Declined",
+            body: `The driver declined your request for ${reqRecord.ride.destLabel.split(",")[0]}.`,
+            url: `/find`,
+          },
+          status: 200 as const,
+        };
       }
 
       if (action === "CANCEL") {
@@ -180,7 +199,16 @@ export async function PATCH(
           },
         });
 
-        return { request: updatedRequest, status: 200 as const };
+        return {
+          request: updatedRequest,
+          push: {
+            userId: reqRecord.ride.driverId,
+            title: "Passenger Cancelled Seat",
+            body: `${reqRecord.passenger.fullName} cancelled their seat request.`,
+            url: `/rides/${reqRecord.rideId}`,
+          },
+          status: 200 as const,
+        };
       }
 
       // TOGGLE_PAYMENT (Demo Simulation)
@@ -209,6 +237,15 @@ export async function PATCH(
 
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+
+    if ("push" in result && result.push) {
+      void sendPushToUsers([result.push.userId], {
+        type: "NOTIFICATION",
+        title: result.push.title,
+        body: result.push.body,
+        url: result.push.url,
+      });
     }
 
     return NextResponse.json({ request: result.request });

@@ -307,6 +307,11 @@
   z-index: 10;
 }
 
+/* Keep Leaflet top zoom controls cleanly below floating top map pills */
+.leaflet-top {
+  top: 68px !important;
+}
+
 .leaflet-tile-pane {
   filter: saturate(0.82) contrast(0.96) sepia(0.08);
 }

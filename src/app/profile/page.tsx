@@ -19,6 +19,7 @@ import {
   ImagePlus,
   Lock,
   LogOut,
+  PhoneCall,
   Save,
   Search,
   ShieldAlert,
@@ -119,6 +120,7 @@ export default function ProfilePage() {
 
   const [locPerm, setLocPerm] = useState<PermissionStatusValue>("prompt");
   const [notifPerm, setNotifPerm] = useState<PermissionStatusValue>("prompt");
+  const [testingCall, setTestingCall] = useState(false);
 
   const [pendingIdUpload, setPendingIdUpload] = useState<string | null>(null);
   const [selectedFileMeta, setSelectedFileMeta] = useState<{
@@ -131,10 +133,11 @@ export default function ProfilePage() {
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const [res, contactsRes, locState] = await Promise.all([
+        const [res, contactsRes, locState, notifState] = await Promise.all([
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/contacts", { cache: "no-store" }),
           getLocationPermissionState(),
+          getNotificationPermissionState(),
         ]);
         if (cancelled) return;
         if (
@@ -144,7 +147,7 @@ export default function ProfilePage() {
           setTab("SAFETY");
         }
         setLocPerm(locState);
-        setNotifPerm(getNotificationPermissionState());
+        setNotifPerm(notifState);
         if (!res.ok) {
           setError("Please sign in to view your profile.");
           return;
@@ -286,6 +289,25 @@ export default function ProfilePage() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
     router.refresh();
+  }
+
+  async function handleTestSosCall(): Promise<void> {
+    setTestingCall(true);
+    try {
+      const res = await fetch("/api/sos/test-ring", { method: "POST" });
+      if (res.ok) {
+        const data = (await res.json()) as { testAlert?: unknown };
+        if (data.testAlert) {
+          window.dispatchEvent(
+            new CustomEvent("ridemate:test-sos-call", {
+              detail: data.testAlert,
+            })
+          );
+        }
+      }
+    } finally {
+      setTestingCall(false);
+    }
   }
 
   async function handleSave(e: FormEvent): Promise<void> {
@@ -753,7 +775,31 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* App Permissions Checker Card */}
+            {/* 1-Tap Test Incoming SOS Call + App Permissions */}
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/[0.05] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                    Test WhatsApp-Style SOS Call
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Rings your own phone &amp; pushes an OS call alert right now.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={testingCall}
+                onClick={() => void handleTestSosCall()}
+                className="btn-press flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-rose-600 text-xs font-bold text-white disabled:opacity-60"
+              >
+                <PhoneCall className="h-4 w-4" />
+                {testingCall
+                  ? "Triggering SOS Call…"
+                  : "Ring My Phone Now (Test SOS Call)"}
+              </button>
+            </div>
+
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]">

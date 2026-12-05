@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,20 @@ export async function POST(
         });
       }
 
-      return { delivery: updatedDelivery, status: 200 as const };
+      return {
+        delivery: updatedDelivery,
+        notifyAck:
+          delivery.status !== "ACKNOWLEDGED"
+            ? {
+                userId: delivery.sosEvent.userId,
+                body: `${user.username ? `${user.fullName} (@${user.username})` : user.fullName} acknowledged your SOS alert and is viewing your live location.`,
+                url: delivery.sosEvent.rideId
+                  ? `/rides/${delivery.sosEvent.rideId}`
+                  : "/trips",
+              }
+            : null,
+        status: 200 as const,
+      };
     });
 
     if ("error" in result) {
@@ -85,6 +99,15 @@ export async function POST(
         { error: result.error },
         { status: result.status }
       );
+    }
+
+    if (result.notifyAck) {
+      void sendPushToUsers([result.notifyAck.userId], {
+        type: "SOS_ACK",
+        title: "SOS Alert Acknowledged",
+        body: result.notifyAck.body,
+        url: result.notifyAck.url,
+      });
     }
 
     return NextResponse.json({ delivery: result.delivery });

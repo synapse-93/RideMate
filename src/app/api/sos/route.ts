@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { normalizeUsername, USERNAME_REGEX } from "@/lib/username";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
@@ -195,6 +196,19 @@ export async function POST(request: Request) {
 
       return created;
     });
+
+    if (recipientList.length > 0) {
+      const senderLabel = user.username
+        ? `${user.fullName} (@${user.username})`
+        : user.fullName;
+      await sendPushToUsers(recipientList, {
+        type: "SOS_CALL",
+        title: `URGENT SOS Call: ${senderLabel}`,
+        body: `Tap Answer & Locate · Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+        url: rideId ? `/rides/${rideId}` : "/trips",
+        sosEventId: sosEvent.id,
+      });
+    }
 
     return NextResponse.json(
       { sosEvent, unmatchedUsernames },

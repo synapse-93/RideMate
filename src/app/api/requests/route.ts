@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessWomenOnlyRides } from "@/lib/matching";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
@@ -102,14 +103,22 @@ export async function POST(request: Request) {
           },
         });
 
+    const reqNotifBody = `${user.fullName} requested a seat with pickup at ${pickupLabel.split(",")[0]}.`;
     await prisma.notification.create({
       data: {
         userId: ride.driverId,
         type: "RIDE_REQUEST",
         title: "New Seat Request",
-        body: `${user.fullName} requested a seat with pickup at ${pickupLabel.split(",")[0]}.`,
+        body: reqNotifBody,
         linkUrl: `/rides/${ride.id}`,
       },
+    });
+
+    void sendPushToUsers([ride.driverId], {
+      type: "NOTIFICATION",
+      title: "New Seat Request",
+      body: reqNotifBody,
+      url: `/rides/${ride.id}`,
     });
 
     return NextResponse.json({ request: rideRequest }, { status: 201 });

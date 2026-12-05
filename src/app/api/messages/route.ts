@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessWomenOnlyRides } from "@/lib/matching";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
@@ -169,14 +170,22 @@ export async function POST(request: Request) {
       },
     });
 
+    const notifBody = body.length > 90 ? `${body.slice(0, 87)}…` : body;
     await prisma.notification.create({
       data: {
         userId: targetReceiverId,
         type: "CHAT_MESSAGE",
         title: `New message from ${user.fullName}`,
-        body: body.length > 90 ? `${body.slice(0, 87)}…` : body,
+        body: notifBody,
         linkUrl: `/rides/${rideId}`,
       },
+    });
+
+    void sendPushToUsers([targetReceiverId], {
+      type: "NOTIFICATION",
+      title: `Message from ${user.fullName}`,
+      body: notifBody,
+      url: `/rides/${rideId}`,
     });
 
     return NextResponse.json({ message }, { status: 201 });

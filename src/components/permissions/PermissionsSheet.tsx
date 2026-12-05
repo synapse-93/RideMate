@@ -14,6 +14,7 @@ import {
   getNotificationPermissionState,
   requestLocationPermission,
   requestNotificationPermission,
+  subscribeToWebPush,
   type PermissionStatusValue,
 } from "@/lib/notificationsClient";
 import { playNotificationChime, unlockAudio } from "@/lib/sosAudio";
@@ -21,6 +22,7 @@ import { playNotificationChime, unlockAudio } from "@/lib/sosAudio";
 const PROMPT_STORAGE_KEY = "ridemate_permissions_prompted_v1";
 
 interface PermissionsSheetProps {
+  authenticated: boolean;
   externalOpen: boolean;
   onExternalClose: () => void;
 }
@@ -54,6 +56,7 @@ function badgeLabel(state: PermissionStatusValue): {
 }
 
 export function PermissionsSheet({
+  authenticated,
   externalOpen,
   onExternalClose,
 }: PermissionsSheetProps) {
@@ -70,14 +73,18 @@ export function PermissionsSheet({
   const refreshStates = useCallback(async () => {
     const [loc, notif] = await Promise.all([
       getLocationPermissionState(),
-      Promise.resolve(getNotificationPermissionState()),
+      getNotificationPermissionState(),
     ]);
     setLocationState(loc);
     setNotifState(notif);
+    if (notif === "granted") {
+      void subscribeToWebPush();
+    }
     return { loc, notif };
   }, []);
 
   useEffect(() => {
+    if (!authenticated) return;
     let cancelled = false;
     async function checkInitial(): Promise<void> {
       const { loc, notif } = await refreshStates();
@@ -93,12 +100,12 @@ export function PermissionsSheet({
     }
     const timer = setTimeout(() => {
       void checkInitial();
-    }, 650);
+    }, 500);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [refreshStates]);
+  }, [authenticated, refreshStates]);
 
   function dismiss(): void {
     try {
