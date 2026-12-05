@@ -1,45 +1,39 @@
-# RideMate — Building the Android APK (Capacitor Wrapper)
+# RideMate — Building the Android APK (Capacitor 9)
 
-RideMate ships with a zero-config Capacitor Android wrapper (`capacitor.config.ts`) that loads the live production deployment at `https://ridemate-rho.vercel.app` inside a native Android WebView with full safe-area, haptic vibration, geolocation, and Web Audio SOS call support.
+RideMate includes an initialized Capacitor 9 Android project (`android/`) configured via `capacitor.config.ts` to wrap the live deployment at `https://ridemate-rho.vercel.app` with safe-area support, geolocation, haptic vibration, and Web Audio SOS calling.
 
-## Prerequisites
-- **Node.js 20+**
-- **Android Studio** (with Android SDK Platform 34+ & Build Tools installed)
-- **JDK 17+**
+## Option A: Download Prebuilt APK from GitHub Actions
+Every push to `android/**`, `capacitor.config.ts`, or `.github/workflows/build-apk.yml` automatically builds `app-debug.apk`:
+- Latest verified run: [GitHub Actions Run #47547820056](https://github.com/synapse-93/RideMate/actions/runs/47547820056)
+- Workflow history: [Build RideMate APK](https://github.com/synapse-93/RideMate/actions/workflows/build-apk.yml)
 
-## 5-Step Local APK Build
+---
 
+## Option B: Build Locally (Android Studio / Gradle)
+
+### Prerequisites
+- **Node.js 24+** (required by `@capacitor/cli@9.0.0`)
+- **JDK 21** (required by AGP `9.4.1` and `@capacitor/android@9.0.0`)
+- **Android Studio** (with Android SDK Platform 37 & Build Tools)
+
+### Steps
 1. **Install dependencies:**
    ```bash
    npm install
    ```
-
-2. **Initialize the Android platform project (run once locally):**
-   ```bash
-   npx cap add android
-   ```
-   *(Optional: override the hosted URL for local testing via `CAPACITOR_SERVER_URL=https://your-preview.vercel.app`.)*
-
-3. **Grant Android Geolocation & Vibration permissions:**
-   Open `android/app/src/main/AndroidManifest.xml` and ensure these permissions are present inside `<manifest>`:
-   ```xml
-   <uses-permission android:name="android.permission.INTERNET" />
-   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-   <uses-permission android:name="android.permission.VIBRATE" />
-   ```
-
-4. **Sync Capacitor config to Android:**
+2. **Sync Capacitor assets & config:**
    ```bash
    npm run cap:sync
    ```
-
-5. **Build `RideMate-debug.apk`:**
-   - **Via CLI (Gradle):**
+   *(Optional: override the hosted URL during testing with `CAPACITOR_SERVER_URL=https://your-preview.vercel.app`.)*
+3. **Verify permissions in `android/app/src/main/AndroidManifest.xml`:**
+   `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, and `VIBRATE` are already declared above `<application>`.
+4. **Build `app-debug.apk`:**
+   - **CLI (Gradle):**
      ```bash
      cd android
      ./gradlew assembleDebug
      ```
-     Output APK: `android/app/build/outputs/apk/debug/app-debug.apk` (rename to `RideMate-debug.apk`).
-   - **Or via Android Studio:**
-     Run `npm run cap:open`, then choose **Build -> Build Bundle(s) / APK(s) -> Build APK(s)**.
+     Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+   - **Or Android Studio:**
+     Run `npm run cap:open`, then select **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
