@@ -23,6 +23,7 @@ export interface RideMapProps {
   polyline?: ReadonlyArray<LatLng>;
   onMapClick?: (coords: LatLng) => void;
   heightClassName?: string;
+  frameClassName?: string;
 }
 
 const OSM_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -79,7 +80,7 @@ function FitBoundsController({
     const bounds = L.latLngBounds(
       points.map((p) => [p.lat, p.lng] as [number, number])
     );
-    map.fitBounds(bounds, { padding: [44, 44], maxZoom: 15 });
+    map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
   }, [map, points]);
 
   return null;
@@ -92,7 +93,8 @@ export default function RideMapClient({
   livePosition,
   polyline = [],
   onMapClick,
-  heightClassName = "h-72 sm:h-80",
+  heightClassName = "h-72",
+  frameClassName = "rounded-2xl border border-[var(--border-subtle)]",
 }: RideMapProps) {
   const originIcon = useMemo(() => createPinIcon("#FF5A26", "#ffffff", "A"), []);
   const destIcon = useMemo(() => createPinIcon("#141517", "#F6F4EE", "B"), []);
@@ -125,7 +127,7 @@ export default function RideMapClient({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] ${heightClassName}`}
+      className={`relative w-full overflow-hidden bg-[var(--bg-subtle)] ${frameClassName} ${heightClassName}`}
     >
       <MapContainer
         center={initialCenter}

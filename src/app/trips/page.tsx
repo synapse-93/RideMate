@@ -137,7 +137,15 @@ export default function TripsPage() {
 
   if (error) {
     return (
-      <div className="py-12 text-center text-sm text-rose-500">{error}</div>
+      <div className="py-12 text-center space-y-3">
+        <p className="text-sm text-rose-500">{error}</p>
+        <Link
+          href="/login?next=/trips"
+          className="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--accent-signal)] px-5 text-xs font-bold text-white"
+        >
+          Sign in to continue
+        </Link>
+      </div>
     );
   }
 
@@ -151,30 +159,30 @@ export default function TripsPage() {
     null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] flex items-center gap-2">
-            <Ticket className="h-6 w-6 text-[var(--accent-signal)]" />
+          <h1 className="text-2xl font-extrabold tracking-[-0.03em] flex items-center gap-2">
+            <Ticket className="h-5 w-5 text-[var(--accent-signal)]" />
             My Trips
           </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Track seats, coordinate pickups, and settle fair fuel splits.
+          <p className="text-xs text-[var(--text-muted)]">
+            Track seats, coordinate pickups, and settle fuel splits.
           </p>
         </div>
         <Link
           href="/offer"
-          className="btn-press inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--accent-signal-hover)]"
+          className="btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white"
         >
           <PlusCircle className="h-3.5 w-3.5" />
-          Offer Ride
+          Offer
         </Link>
       </div>
 
       {activeInProgressRide && (
         <div className="space-y-1.5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            Active Trip in Progress · {shortPlace(activeInProgressRide.originLabel)} →{" "}
+            Active Trip · {shortPlace(activeInProgressRide.originLabel)} →{" "}
             {shortPlace(activeInProgressRide.destLabel)}
           </p>
           <HoldSosButton
@@ -186,15 +194,15 @@ export default function TripsPage() {
         </div>
       )}
 
-      {/* Tactile Segmented Pill Tabs */}
-      <div className="inline-flex gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+      {/* Full-Width Mobile Segmented Tabs */}
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
         <button
           type="button"
           onClick={() => setTab("REQUESTED")}
-          className={`btn-press rounded-full px-4 py-1.5 text-xs font-bold ${
+          className={`btn-press min-h-[42px] rounded-xl text-xs font-bold ${
             tab === "REQUESTED"
               ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
-              : "text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+              : "text-[var(--text-muted)]"
           }`}
         >
           Booked ({requested.length})
@@ -202,10 +210,10 @@ export default function TripsPage() {
         <button
           type="button"
           onClick={() => setTab("OFFERED")}
-          className={`btn-press rounded-full px-4 py-1.5 text-xs font-bold ${
+          className={`btn-press min-h-[42px] rounded-xl text-xs font-bold ${
             tab === "OFFERED"
               ? "pop-spring bg-[var(--text-ink)] text-[var(--bg-surface)]"
-              : "text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+              : "text-[var(--text-muted)]"
           }`}
         >
           Driving ({offered.length})
@@ -214,13 +222,13 @@ export default function TripsPage() {
 
       {tab === "REQUESTED" ? (
         requested.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center space-y-2">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center space-y-2">
             <p className="font-bold">No booked rides yet</p>
-            <p className="text-sm text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-muted)]">
               Explore open campus commutes in{" "}
               <Link
                 href="/find"
-                className="font-bold text-[var(--accent-signal)] hover:underline"
+                className="font-bold text-[var(--accent-signal)] underline"
               >
                 Find Ride
               </Link>
@@ -228,7 +236,7 @@ export default function TripsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="space-y-3.5">
             {requested.map((req, idx) => {
               const autoSavings = Math.max(
                 0,
@@ -238,52 +246,51 @@ export default function TripsPage() {
                 <Link
                   key={req.id}
                   href={`/rides/${req.ride.id}`}
-                  style={{ animationDelay: `${idx * 45}ms` }}
-                  className="card-enter card-lift group relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-signal)]/60 overflow-hidden"
+                  style={{ animationDelay: `${idx * 40}ms` }}
+                  className="card-enter card-lift group block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
                 >
-                  <div className="p-5 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap gap-1.5">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${statusBadgeClass(
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(
                             req.status
                           )}`}
                         >
                           Seat: {req.status}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${statusBadgeClass(
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(
                             req.ride.status
                           )}`}
                         >
                           {req.ride.status.replace("_", " ")}
                         </span>
                         {autoSavings > 20 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
                             <Sparkles className="h-3 w-3" />
                             Save ~₹{autoSavings}
                           </span>
                         )}
                         {req.paymentStatus === "SIMULATED_PAID" && (
-                          <span className="rounded-full bg-[var(--verified-green)]/12 px-2.5 py-0.5 text-[11px] font-bold text-[var(--verified-green)]">
+                          <span className="rounded-full bg-[var(--verified-green)]/12 px-2 py-0.5 text-[10px] font-bold text-[var(--verified-green)]">
                             Paid (Demo)
                           </span>
                         )}
                       </div>
-                      <span className="font-mono text-lg font-bold">
+                      <span className="font-mono text-lg font-extrabold shrink-0">
                         {formatInr(req.ride.costPerSeatInr)}
                       </span>
                     </div>
 
-                    {/* Vertical Dotted Route Spine */}
-                    <div className="relative pl-5 space-y-1.5">
-                      <span className="absolute left-[5px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
+                    <div className="relative pl-4 space-y-1.5">
+                      <span className="absolute left-[4px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
                       <span
                         aria-hidden="true"
-                        className="route-glide-dot pointer-events-none absolute left-[2px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
+                        className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
                       />
                       <div className="relative">
-                        <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
+                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
                         <p className="text-sm font-bold truncate">
                           {shortPlace(req.ride.originLabel)}
                         </p>
@@ -293,7 +300,7 @@ export default function TripsPage() {
                         <span className="font-mono">{req.ride.distanceKm} km</span>
                       </p>
                       <div className="relative">
-                        <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
+                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
                         <p className="text-sm font-bold truncate">
                           {shortPlace(req.ride.destLabel)}
                         </p>
@@ -301,7 +308,7 @@ export default function TripsPage() {
                     </div>
                   </div>
 
-                  {/* Ticket Tear-Line with Cutouts */}
+                  {/* Ticket Tear-Line */}
                   <div className="relative flex items-center">
                     <span
                       aria-hidden="true"
@@ -314,17 +321,17 @@ export default function TripsPage() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-[var(--bg-subtle)]/55 px-5 py-3 text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="flex items-center justify-between bg-[var(--bg-subtle)]/55 px-4 py-2.5 text-xs text-[var(--text-muted)]">
+                    <span className="inline-flex items-center gap-1 min-w-0 truncate">
                       Driver:{" "}
-                      <strong className="text-[var(--text-ink)]">
+                      <strong className="text-[var(--text-ink)] truncate">
                         {req.ride.driver.fullName}
                       </strong>
                       {req.ride.driver.idVerificationStatus === "APPROVED" && (
-                        <BadgeCheck className="h-3.5 w-3.5 text-[var(--verified-green)]" />
+                        <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
                       )}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-[var(--accent-signal)]">
+                    <span className="inline-flex items-center gap-1 font-bold text-[var(--accent-signal)] shrink-0">
                       Open pass <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
@@ -334,13 +341,13 @@ export default function TripsPage() {
           </div>
         )
       ) : offered.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center space-y-2">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center space-y-2">
           <p className="font-bold">No offered rides yet</p>
-          <p className="text-sm text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             Have spare seats on your drive?{" "}
             <Link
               href="/offer"
-              className="font-bold text-[var(--accent-signal)] hover:underline"
+              className="font-bold text-[var(--accent-signal)] underline"
             >
               Offer a ride
             </Link>{" "}
@@ -348,7 +355,7 @@ export default function TripsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="space-y-3.5">
           {offered.map((ride, idx) => {
             const pendingCount = ride.requests.filter(
               (r) => r.status === "PENDING"
@@ -360,48 +367,47 @@ export default function TripsPage() {
               <Link
                 key={ride.id}
                 href={`/rides/${ride.id}`}
-                style={{ animationDelay: `${idx * 45}ms` }}
-                className="card-enter card-lift group relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-signal)]/60 overflow-hidden"
+                style={{ animationDelay: `${idx * 40}ms` }}
+                className="card-enter card-lift group block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
               >
-                <div className="p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${statusBadgeClass(
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(
                           ride.status
                         )}`}
                       >
                         {ride.status.replace("_", " ")}
                       </span>
                       {ride.womenOnly && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
                           <Shield className="h-3 w-3" />
                           Women-Only
                         </span>
                       )}
                       {pendingCount > 0 && (
-                        <span className="rounded-full bg-[var(--accent-signal)]/12 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-signal)]">
+                        <span className="rounded-full bg-[var(--accent-signal)]/12 px-2 py-0.5 text-[10px] font-bold text-[var(--accent-signal)]">
                           {pendingCount} pending
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-lg font-bold">
+                    <span className="font-mono text-lg font-extrabold shrink-0">
                       {formatInr(ride.costPerSeatInr)}
-                      <span className="font-sans text-[11px] font-normal text-[var(--text-muted)]">
+                      <span className="font-sans text-[10px] font-normal text-[var(--text-muted)]">
                         /seat
                       </span>
                     </span>
                   </div>
 
-                  {/* Vertical Dotted Route Spine */}
-                  <div className="relative pl-5 space-y-1.5">
-                    <span className="absolute left-[5px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
+                  <div className="relative pl-4 space-y-1.5">
+                    <span className="absolute left-[4px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
                     <span
                       aria-hidden="true"
-                      className="route-glide-dot pointer-events-none absolute left-[2px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
+                      className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
                     />
                     <div className="relative">
-                      <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
+                      <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
                       <p className="text-sm font-bold truncate">
                         {shortPlace(ride.originLabel)}
                       </p>
@@ -410,7 +416,7 @@ export default function TripsPage() {
                       {ride.distanceKm} km · {ride.estimatedDurationMin} min
                     </p>
                     <div className="relative">
-                      <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
+                      <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
                       <p className="text-sm font-bold truncate">
                         {shortPlace(ride.destLabel)}
                       </p>
@@ -418,7 +424,7 @@ export default function TripsPage() {
                   </div>
                 </div>
 
-                {/* Ticket Tear-Line with Cutouts */}
+                {/* Ticket Tear-Line */}
                 <div className="relative flex items-center">
                   <span
                     aria-hidden="true"
@@ -431,9 +437,9 @@ export default function TripsPage() {
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 bg-[var(--bg-subtle)]/55 px-5 py-3 text-xs text-[var(--text-muted)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-subtle)]/55 px-4 py-2.5 text-[11px] text-[var(--text-muted)]">
                   <span className="inline-flex items-center gap-1 font-mono">
-                    <Clock className="h-3.5 w-3.5" />
+                    <Clock className="h-3 w-3" />
                     {new Date(ride.departureTime).toLocaleString("en-IN", {
                       day: "numeric",
                       month: "short",
@@ -442,11 +448,11 @@ export default function TripsPage() {
                     })}
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono">
-                    <Route className="h-3.5 w-3.5" />
+                    <Route className="h-3 w-3" />
                     {ride.distanceKm} km
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5" />
+                    <Users className="h-3 w-3" />
                     {acceptedCount} confirmed · {ride.seatsAvailable} open
                   </span>
                 </div>

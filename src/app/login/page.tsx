@@ -95,13 +95,13 @@ function LoginFormContent() {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-5 animate-fade-up">
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6 shadow-xs">
-        <div className="space-y-1.5">
+    <div className="space-y-4 animate-fade-up">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5 shadow-xs">
+        <div className="space-y-1">
           <h1 className="text-2xl font-extrabold tracking-[-0.03em]">
             Welcome back
           </h1>
-          <p className="text-sm text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             Sign in with your college email to book or offer campus rides.
           </p>
         </div>
@@ -135,18 +135,20 @@ function LoginFormContent() {
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 required
                 value={otpInput}
                 onChange={(e) => setOtpInput(e.target.value)}
                 placeholder="123456"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-[var(--accent-signal)]"
+                className="w-full min-h-[48px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-[var(--accent-signal)]"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="btn-press w-full rounded-xl bg-[var(--accent-signal)] px-4 py-3 text-sm font-bold text-white hover:bg-[var(--accent-signal-hover)] disabled:opacity-50"
+              className="btn-press w-full min-h-[48px] rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50"
             >
               {loading ? "Verifying…" : "Verify & Sign In"}
             </button>
@@ -159,11 +161,14 @@ function LoginFormContent() {
               </label>
               <input
                 type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@rvce.edu.in"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
@@ -173,18 +178,19 @@ function LoginFormContent() {
               </label>
               <input
                 type="password"
+                enterKeyHint="done"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn-press flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 py-3 text-sm font-bold text-white hover:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
+              className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
             >
               <LogIn className="h-4 w-4" />
               {loading ? "Signing in…" : "Sign In"}
@@ -196,15 +202,15 @@ function LoginFormContent() {
           New to RideMate?{" "}
           <Link
             href="/register"
-            className="font-bold text-[var(--accent-signal)] hover:underline"
+            className="font-bold text-[var(--accent-signal)] underline"
           >
             Create student account
           </Link>
         </p>
       </div>
 
-      {/* Scannable One-Click Demo Account Pills */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+      {/* Quick Demo Login Cards */}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5">
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
           <span className="flex items-center gap-1.5">
             <KeyRound className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
@@ -226,22 +232,22 @@ function LoginFormContent() {
                   setPassword("Password123!");
                   setPendingOtpEmail(null);
                 }}
-                className={`btn-press flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs ${
+                className={`btn-press flex min-h-[46px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs ${
                   selected
                     ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/[0.08]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 hover:border-[var(--accent-signal)]/50"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50"
                 }`}
               >
                 <div className="min-w-0">
-                  <span className="font-bold text-[var(--text-ink)]">
+                  <span className="font-bold text-[var(--text-ink)] block truncate">
                     {acc.name}
                   </span>
-                  <span className="ml-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                    {acc.role}
+                  <span className="font-mono text-[10px] text-[var(--text-muted)] block truncate">
+                    {acc.email}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] text-[var(--text-muted)] truncate">
-                  {acc.email}
+                <span className="shrink-0 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                  {acc.role}
                 </span>
               </button>
             );
@@ -256,7 +262,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-md py-12 text-center text-sm text-[var(--text-muted)]">
+        <div className="py-12 text-center text-sm text-[var(--text-muted)]">
           Loading sign-in…
         </div>
       }

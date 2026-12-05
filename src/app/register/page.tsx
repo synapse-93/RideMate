@@ -81,10 +81,10 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md animate-fade-up">
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6 shadow-xs">
+    <div className="animate-fade-up">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5 shadow-xs">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--verified-green)]/12 px-2.5 py-0.5 text-xs font-bold text-[var(--verified-green)]">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--verified-green)]/12 px-2.5 py-0.5 text-[11px] font-bold text-[var(--verified-green)]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified campus rides
           </div>
@@ -93,7 +93,7 @@ export default function RegisterPage() {
               ? "Join your campus network"
               : "Confirm your campus email"}
           </h1>
-          <p className="text-sm text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             {step === "FORM"
               ? "Approved domains: rvce.edu.in, college.edu.in"
               : `Enter the 6-digit code for ${email}`}
@@ -119,7 +119,7 @@ export default function RegisterPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Kavya Menon"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
@@ -133,6 +133,8 @@ export default function RegisterPage() {
                 </span>
                 <input
                   type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   required
                   minLength={3}
                   maxLength={20}
@@ -144,11 +146,11 @@ export default function RegisterPage() {
                     )
                   }
                   placeholder="kavya_m"
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-8 pr-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-8 pr-3.5 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
                 />
               </div>
               <p className="text-[11px] text-[var(--text-muted)]">
-                3–20 lowercase letters, numbers, or underscores · used for SOS contacts.
+                3–20 lowercase letters, numbers, or underscores · used for SOS.
               </p>
             </div>
 
@@ -158,11 +160,14 @@ export default function RegisterPage() {
               </label>
               <input
                 type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="kavya@rvce.edu.in"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
@@ -176,7 +181,7 @@ export default function RegisterPage() {
                   onChange={(e) =>
                     setGender(e.target.value as "MALE" | "FEMALE" | "OTHER")
                   }
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
                 >
                   <option value="FEMALE">Female</option>
                   <option value="MALE">Male</option>
@@ -190,10 +195,11 @@ export default function RegisterPage() {
                 </label>
                 <input
                   type="text"
+                  autoCapitalize="characters"
                   value={collegeIdNumber}
                   onChange={(e) => setCollegeIdNumber(e.target.value)}
                   placeholder="1RV23CS045"
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
@@ -204,10 +210,11 @@ export default function RegisterPage() {
               </label>
               <input
                 type="tel"
+                inputMode="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98450 12345"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
@@ -217,19 +224,20 @@ export default function RegisterPage() {
               </label>
               <input
                 type="password"
+                enterKeyHint="done"
                 required
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn-press flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 py-3 text-sm font-bold text-white hover:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
+              className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
             >
               <UserPlus className="h-4 w-4" />
               {loading ? "Creating account…" : "Get Instant Campus Code"}
@@ -252,7 +260,7 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setOtpInput(demoOtp)}
-                  className="inline-block font-bold text-[var(--accent-signal)] hover:underline"
+                  className="btn-press inline-block min-h-[32px] font-bold text-[var(--accent-signal)] underline"
                 >
                   Auto-fill code
                 </button>
@@ -265,19 +273,21 @@ export default function RegisterPage() {
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 required
                 maxLength={6}
                 value={otpInput}
                 onChange={(e) => setOtpInput(e.target.value)}
                 placeholder="000000"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[var(--accent-signal)]"
+                className="w-full min-h-[48px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[var(--accent-signal)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn-press w-full rounded-xl bg-[var(--accent-signal)] px-4 py-3 text-sm font-bold text-white hover:bg-[var(--accent-signal-hover)] disabled:opacity-50"
+              className="btn-press w-full min-h-[48px] rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50"
             >
               {loading ? "Verifying…" : "Verify & Continue"}
             </button>
@@ -288,7 +298,7 @@ export default function RegisterPage() {
           Already registered?{" "}
           <Link
             href="/login"
-            className="font-bold text-[var(--accent-signal)] hover:underline"
+            className="font-bold text-[var(--accent-signal)] underline"
           >
             Sign in
           </Link>

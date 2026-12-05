@@ -125,7 +125,6 @@ export function IncomingSosCallOverlay({
   const activeIncoming = authenticated ? incomingAlert : null;
   const activeAcknowledged = authenticated ? acknowledgedAlert : null;
 
-  // Start / stop looping ringtone whenever activeIncoming changes
   useEffect(() => {
     if (!activeIncoming || activeAcknowledged) {
       stopSosRingtone();
@@ -147,7 +146,6 @@ export function IncomingSosCallOverlay({
     };
   }, [activeIncoming, activeAcknowledged]);
 
-  // Ticking elapsed duration counter
   useEffect(() => {
     const active = activeIncoming ?? activeAcknowledged;
     if (!active) {
@@ -201,22 +199,22 @@ export function IncomingSosCallOverlay({
     }
   }
 
-  // Live Emergency Location Sheet after acknowledging
+  // Live Emergency Location Sheet after acknowledging (430px mobile frame)
   if (activeAcknowledged) {
     const googleMapsUrl = `https://maps.google.com/?q=${activeAcknowledged.lat},${activeAcknowledged.lng}`;
     return (
-      <div className="fixed inset-0 z-[100] flex flex-col bg-[#0F1115] text-[#F5F3EE] pt-safe pb-safe overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-between p-4 sm:p-6 gap-4">
+      <div className="fixed inset-0 z-[100] flex justify-center bg-black/80">
+        <div className="sheet-scroll flex w-full max-w-[430px] flex-col justify-between bg-[#0F1115] text-[#F5F3EE] pt-safe pb-safe p-4 gap-4 min-[480px]:border-x min-[480px]:border-white/10">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
                 <ShieldAlert className="h-5 w-5" />
               </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                   SOS Acknowledged · Live Location
                 </p>
-                <p className="text-base font-extrabold">
+                <p className="text-sm font-extrabold truncate">
                   {activeAcknowledged.sender.fullName}{" "}
                   {activeAcknowledged.sender.username && (
                     <span className="font-mono text-xs text-zinc-400">
@@ -231,7 +229,7 @@ export function IncomingSosCallOverlay({
               type="button"
               onClick={() => setAcknowledgedAlert(null)}
               aria-label="Close emergency location sheet"
-              className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
+              className="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
             >
               <X className="h-5 w-5" />
             </button>
@@ -248,7 +246,8 @@ export function IncomingSosCallOverlay({
               lng: activeAcknowledged.lng,
               label: "Emergency SOS Location",
             }}
-            heightClassName="h-[42dvh] sm:h-80"
+            heightClassName="h-[40dvh] min-h-[240px]"
+            frameClassName="rounded-2xl border border-white/15"
           />
 
           <div className="rounded-2xl border border-white/10 bg-[#171A21] p-4 space-y-2.5 text-xs">
@@ -294,12 +293,12 @@ export function IncomingSosCallOverlay({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-2.5">
             <a
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-press inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white hover:bg-emerald-500"
+              className="btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-bold text-white"
             >
               <ExternalLink className="h-4 w-4" />
               Open in Google Maps
@@ -308,7 +307,7 @@ export function IncomingSosCallOverlay({
               <Link
                 href={`/rides/${activeAcknowledged.ride.id}`}
                 onClick={() => setAcknowledgedAlert(null)}
-                className="btn-press inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-sm font-bold text-white"
+                className="btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white"
               >
                 <MapPin className="h-4 w-4" />
                 Open Ride Pass
@@ -317,7 +316,7 @@ export function IncomingSosCallOverlay({
               <button
                 type="button"
                 onClick={() => setAcknowledgedAlert(null)}
-                className="btn-press rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-sm font-bold text-white"
+                className="btn-press min-h-[48px] rounded-2xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white"
               >
                 Done
               </button>
@@ -337,106 +336,109 @@ export function IncomingSosCallOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Incoming Emergency SOS Call"
-      className="fixed inset-0 z-[100] flex flex-col justify-between bg-gradient-to-b from-[#1B0B10] via-[#2A0B14] to-[#0E1015] text-white pt-safe pb-safe px-6 py-8 overflow-hidden"
+      className="fixed inset-0 z-[100] flex justify-center bg-black/85"
     >
-      {/* Top Status Pill + Elapsed Call Timer */}
-      <div className="flex flex-col items-center gap-2 pt-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/20 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-rose-200">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
-          EMERGENCY SOS CALL
-        </div>
-        <span className="font-mono text-sm font-bold tracking-wider text-rose-200/80">
-          {formatDurationMMSS(elapsedSec)}
-        </span>
-      </div>
-
-      {/* Center Caller Avatar with 3 Expanding Concentric Radar Rings */}
-      <div className="flex flex-col items-center text-center space-y-6 my-auto">
-        <div className="relative flex h-44 w-44 items-center justify-center">
-          <span className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35" />
-          <span
-            className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
-            style={{ animationDelay: "0.7s" }}
-          />
-          <span
-            className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
-            style={{ animationDelay: "1.4s" }}
-          />
-          <div className="relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-[#FF5A26] text-3xl font-extrabold shadow-2xl">
-            {getInitials(activeIncoming.sender.fullName)}
+      <div className="flex w-full max-w-[430px] flex-col justify-between bg-gradient-to-b from-[#1B0B10] via-[#2A0B14] to-[#0E1015] text-white pt-safe pb-safe px-6 py-8 overflow-hidden min-[480px]:border-x min-[480px]:border-white/10">
+        {/* Top Status Pill + Elapsed Call Timer */}
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/20 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-rose-200">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
+            EMERGENCY SOS CALL
           </div>
-        </div>
-
-        <div className="space-y-1.5 max-w-sm">
-          <h2 className="text-3xl font-extrabold tracking-tight">
-            {activeIncoming.sender.fullName}
-          </h2>
-          {activeIncoming.sender.username && (
-            <p className="font-mono text-sm font-semibold text-rose-200">
-              @{activeIncoming.sender.username}
-            </p>
-          )}
-          <p className="font-mono text-xs text-zinc-300 pt-1">
-            GPS: {activeIncoming.lat.toFixed(4)}, {activeIncoming.lng.toFixed(4)}
-          </p>
-          {activeIncoming.ride && (
-            <div className="mt-2 rounded-2xl border border-white/15 bg-black/30 px-4 py-2.5 text-xs text-zinc-200 space-y-0.5">
-              <p className="font-bold">
-                {activeIncoming.ride.originLabel.split(",")[0]} →{" "}
-                {activeIncoming.ride.destLabel.split(",")[0]}
-              </p>
-              {activeIncoming.ride.vehicleModel && (
-                <p className="font-mono text-[11px] text-zinc-400">
-                  {activeIncoming.ride.vehicleModel}
-                  {activeIncoming.ride.vehiclePlate
-                    ? ` · ${activeIncoming.ride.vehiclePlate}`
-                    : ""}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {audioBlocked && (
-          <button
-            type="button"
-            onClick={() => void handleUnmuteTap()}
-            className="btn-press inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-200"
-          >
-            <Volume2 className="h-4 w-4" />
-            Tap to Unmute Ringtone
-          </button>
-        )}
-      </div>
-
-      {/* Bottom Dual 64px Call Action Buttons */}
-      <div className="mx-auto flex w-full max-w-xs items-center justify-between pb-4">
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={handleMuteDismiss}
-            aria-label="Mute and minimize SOS alert"
-            className="btn-press flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-zinc-800/90 text-white shadow-lg hover:bg-zinc-700"
-          >
-            <VolumeX className="h-7 w-7" />
-          </button>
-          <span className="text-xs font-semibold text-zinc-300">Mute</span>
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            disabled={acking}
-            onClick={() => void handleAcknowledgeAndLocate()}
-            aria-label="Acknowledge SOS and view location"
-            className="btn-press relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl hover:bg-emerald-400 disabled:opacity-60"
-          >
-            <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-40" />
-            <PhoneCall className="relative h-7 w-7" />
-          </button>
-          <span className="text-xs font-bold text-emerald-300">
-            {acking ? "Connecting…" : "Acknowledge & Locate"}
+          <span className="font-mono text-sm font-bold tracking-wider text-rose-200/80">
+            {formatDurationMMSS(elapsedSec)}
           </span>
+        </div>
+
+        {/* Center Caller Avatar with 3 Expanding Concentric Radar Rings */}
+        <div className="flex flex-col items-center text-center space-y-5 my-auto">
+          <div className="relative flex h-40 w-40 items-center justify-center">
+            <span className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35" />
+            <span
+              className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
+              style={{ animationDelay: "0.7s" }}
+            />
+            <span
+              className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
+              style={{ animationDelay: "1.4s" }}
+            />
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-[#FF5A26] text-2xl font-extrabold shadow-2xl">
+              {getInitials(activeIncoming.sender.fullName)}
+            </div>
+          </div>
+
+          <div className="space-y-1 max-w-xs">
+            <h2 className="text-2xl font-extrabold tracking-tight">
+              {activeIncoming.sender.fullName}
+            </h2>
+            {activeIncoming.sender.username && (
+              <p className="font-mono text-sm font-semibold text-rose-200">
+                @{activeIncoming.sender.username}
+              </p>
+            )}
+            <p className="font-mono text-xs text-zinc-300 pt-1">
+              GPS: {activeIncoming.lat.toFixed(4)},{" "}
+              {activeIncoming.lng.toFixed(4)}
+            </p>
+            {activeIncoming.ride && (
+              <div className="mt-2 rounded-2xl border border-white/15 bg-black/30 px-4 py-2.5 text-xs text-zinc-200 space-y-0.5">
+                <p className="font-bold">
+                  {activeIncoming.ride.originLabel.split(",")[0]} →{" "}
+                  {activeIncoming.ride.destLabel.split(",")[0]}
+                </p>
+                {activeIncoming.ride.vehicleModel && (
+                  <p className="font-mono text-[11px] text-zinc-400">
+                    {activeIncoming.ride.vehicleModel}
+                    {activeIncoming.ride.vehiclePlate
+                      ? ` · ${activeIncoming.ride.vehiclePlate}`
+                      : ""}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {audioBlocked && (
+            <button
+              type="button"
+              onClick={() => void handleUnmuteTap()}
+              className="btn-press inline-flex min-h-[40px] items-center gap-2 rounded-full border border-amber-300/40 bg-amber-500/20 px-4 text-xs font-bold text-amber-200"
+            >
+              <Volume2 className="h-4 w-4" />
+              Tap to Unmute Ringtone
+            </button>
+          )}
+        </div>
+
+        {/* Bottom Dual 64px Call Action Buttons */}
+        <div className="mx-auto flex w-full max-w-xs items-center justify-between pb-4">
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={handleMuteDismiss}
+              aria-label="Mute and minimize SOS alert"
+              className="btn-press flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-zinc-800/90 text-white shadow-lg"
+            >
+              <VolumeX className="h-7 w-7" />
+            </button>
+            <span className="text-xs font-semibold text-zinc-300">Mute</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              disabled={acking}
+              onClick={() => void handleAcknowledgeAndLocate()}
+              aria-label="Acknowledge SOS and view location"
+              className="btn-press relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl disabled:opacity-60"
+            >
+              <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-40" />
+              <PhoneCall className="relative h-7 w-7" />
+            </button>
+            <span className="text-xs font-bold text-emerald-300">
+              {acking ? "Connecting…" : "Acknowledge & Locate"}
+            </span>
+          </div>
         </div>
       </div>
     </div>

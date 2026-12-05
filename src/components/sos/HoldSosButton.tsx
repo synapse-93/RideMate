@@ -33,7 +33,7 @@ interface HoldSosButtonProps {
 }
 
 const HOLD_DURATION_MS = 2000;
-const CIRCLE_RADIUS = 22;
+const CIRCLE_RADIUS = 20;
 const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
 
 function getBrowserCoordinates(
@@ -41,10 +41,7 @@ function getBrowserCoordinates(
   fallbackLng: number
 ): Promise<{ lat: number; lng: number; accuracyMeters?: number }> {
   return new Promise((resolve) => {
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.geolocation
-    ) {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
       resolve({ lat: fallbackLat, lng: fallbackLng });
       return;
     }
@@ -138,7 +135,10 @@ export function HoldSosButton({
   const fireSos = useCallback(async () => {
     setSending(true);
     setError(null);
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.vibrate === "function"
+    ) {
       try {
         navigator.vibrate([120, 60, 220]);
       } catch {
@@ -230,17 +230,19 @@ export function HoldSosButton({
       <div
         className={`rounded-2xl border border-rose-500/35 bg-[var(--bg-surface)] ${
           compact ? "p-3.5" : "p-4"
-        } flex flex-wrap items-center justify-between gap-3`}
+        } space-y-3`}
       >
-        <div className="space-y-0.5 min-w-0 flex-1">
-          <p className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-            <ShieldAlert className="h-4 w-4 shrink-0" />
-            Emergency SOS Call
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              Emergency SOS Call
+            </p>
             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
               Demo Simulation
             </span>
-          </p>
-          <p className="text-xs text-[var(--text-muted)]">
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
             Press &amp; hold for 2 seconds to ring your @username trusted
             contacts &amp; co-riders.
           </p>
@@ -254,45 +256,43 @@ export function HoldSosButton({
           onPointerCancel={stopHold}
           onContextMenu={(e) => e.preventDefault()}
           disabled={sending}
-          className={`btn-press select-none touch-none relative inline-flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors ${
-            holding
-              ? "bg-rose-700 scale-[0.98]"
-              : "bg-rose-600 hover:bg-rose-500"
-          } disabled:opacity-60 shrink-0`}
+          className={`btn-press select-none touch-none w-full min-h-[56px] relative inline-flex items-center justify-center gap-3 rounded-2xl px-4 py-2 text-xs font-extrabold text-white shadow-sm transition-colors ${
+            holding ? "bg-rose-700 scale-[0.98]" : "bg-rose-600"
+          } disabled:opacity-60`}
         >
-          <span className="relative flex h-12 w-12 items-center justify-center">
-            <svg className="h-12 w-12 -rotate-90" viewBox="0 0 52 52">
+          <span className="relative flex h-11 w-11 items-center justify-center shrink-0">
+            <svg className="h-11 w-11 -rotate-90" viewBox="0 0 48 48">
               <circle
-                cx="26"
-                cy="26"
+                cx="24"
+                cy="24"
                 r={CIRCLE_RADIUS}
                 fill="none"
                 stroke="rgba(255,255,255,0.28)"
-                strokeWidth="4"
+                strokeWidth="3.5"
               />
               <circle
-                cx="26"
-                cy="26"
+                cx="24"
+                cy="24"
                 r={CIRCLE_RADIUS}
                 fill="none"
                 stroke="#ffffff"
-                strokeWidth="4"
+                strokeWidth="3.5"
                 strokeLinecap="round"
                 strokeDasharray={CIRCLE_CIRCUMFERENCE}
                 strokeDashoffset={strokeDashoffset}
               />
             </svg>
-            <span className="absolute font-mono text-[11px] font-extrabold">
+            <span className="absolute font-mono text-[10px] font-extrabold">
               {sending ? "…" : holding ? `${Math.round(progress * 2)}s` : "SOS"}
             </span>
           </span>
           <span className="text-left">
-            <span className="block">
+            <span className="block text-sm">
               {sending
                 ? "Calling Contacts…"
                 : holding
                 ? "Keep Holding…"
-                : "Hold 2s for SOS"}
+                : "Hold 2s for Emergency SOS"}
             </span>
             <span className="block text-[10px] font-medium text-rose-100/85">
               Prevents accidental tap
@@ -307,26 +307,25 @@ export function HoldSosButton({
         </p>
       )}
 
-      {/* Live Alert Delivery Receipts Card */}
       {activeSos && (
-        <div className="card-enter rounded-2xl border border-rose-500/40 bg-rose-500/[0.06] p-4 space-y-3">
+        <div className="card-enter rounded-2xl border border-rose-500/40 bg-rose-500/[0.06] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
-              <Radio className="h-4 w-4 animate-pulse" />
-              Live SOS Alert Receipts ({activeSos.status})
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-700 dark:text-rose-300">
+              <Radio className="h-4 w-4 animate-pulse shrink-0" />
+              SOS Receipts ({activeSos.status})
             </div>
             <button
               type="button"
               onClick={() => void handleResolve()}
-              className="btn-press rounded-xl bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-500"
+              className="btn-press min-h-[34px] rounded-xl bg-rose-600 px-3 text-[11px] font-bold text-white"
             >
-              Mark Safe / Resolve
+              Mark Safe
             </button>
           </div>
 
           {activeSos.deliveries.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
-              SOS logged! Add @username trusted contacts in your Profile to ring
+              SOS logged! Add @username trusted contacts in Profile to ring
               friends directly.
             </p>
           ) : (
@@ -336,9 +335,9 @@ export function HoldSosButton({
                 return (
                   <div
                     key={del.id}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 truncate">
                       <span className="font-bold text-[var(--text-ink)]">
                         {del.recipient.fullName}
                       </span>{" "}
@@ -349,18 +348,18 @@ export function HoldSosButton({
                       )}
                     </div>
                     {acked ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[var(--verified-green)] shrink-0">
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--verified-green)] shrink-0">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Acknowledged at{" "}
+                        Ack{" "}
                         {del.acknowledgedAt
                           ? new Date(del.acknowledgedAt).toLocaleTimeString(
                               "en-IN",
                               { hour: "2-digit", minute: "2-digit" }
                             )
-                          : "just now"}
+                          : "now"}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
                         <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
                         Ringing…
                       </span>

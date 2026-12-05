@@ -26,10 +26,14 @@ function presetSublabel(preset: CampusPreset): string {
 
 function PresetIcon({ category }: { category: CampusPreset["category"] }) {
   if (category === "CAMPUS") {
-    return <GraduationCap className="h-3.5 w-3.5 text-[var(--accent-signal)] shrink-0" />;
+    return (
+      <GraduationCap className="h-3.5 w-3.5 text-[var(--accent-signal)] shrink-0" />
+    );
   }
   if (category === "TRANSIT") {
-    return <TrainFront className="h-3.5 w-3.5 text-[var(--verified-green)] shrink-0" />;
+    return (
+      <TrainFront className="h-3.5 w-3.5 text-[var(--verified-green)] shrink-0" />
+    );
   }
   return <Building2 className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />;
 }
@@ -39,7 +43,6 @@ interface LocationAutocompleteProps {
   placeholder?: string;
   value: SelectedLocation | null;
   onChange: (loc: SelectedLocation | null) => void;
-  showQuickPicks?: boolean;
   compact?: boolean;
   dotColor?: "orange" | "ink" | "green";
 }
@@ -61,7 +64,7 @@ export function LocationAutocomplete({
   const query = draftQuery ?? value?.label ?? "";
 
   useEffect(() => {
-    function handleOutsideClick(event: MouseEvent): void {
+    function handleOutsideInteraction(event: Event): void {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -69,8 +72,9 @@ export function LocationAutocomplete({
         setOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsideInteraction);
+    return () =>
+      document.removeEventListener("pointerdown", handleOutsideInteraction);
   }, []);
 
   const trimmed = query.trim();
@@ -163,6 +167,8 @@ export function LocationAutocomplete({
 
         <input
           type="text"
+          enterKeyHint="search"
+          autoComplete="off"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
@@ -175,8 +181,8 @@ export function LocationAutocomplete({
             }
           }}
           placeholder={placeholder}
-          className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-9 text-sm font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/75 outline-none transition-colors focus:border-[var(--accent-signal)] focus:ring-2 focus:ring-[var(--accent-signal)]/15 ${
-            compact ? "py-2.5" : "py-3"
+          className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-10 text-base font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/75 outline-none transition-colors focus:border-[var(--accent-signal)] focus:ring-2 focus:ring-[var(--accent-signal)]/15 ${
+            compact ? "min-h-[44px] py-2" : "min-h-[48px] py-2.5"
           }`}
         />
 
@@ -192,16 +198,16 @@ export function LocationAutocomplete({
               setResults([]);
             }}
             aria-label="Clear location"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+            className="btn-press absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-subtle)]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* Floating Dropdown — Campus Quick-Picks on Focus or Live Search Results */}
+      {/* Mobile-Safe Touch Dropdown */}
       {open && (visibleResults.length > 0 || trimmed.length < 3) && (
-        <div className="animate-fade-up absolute left-0 right-0 z-40 mt-1.5 max-h-72 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
+        <div className="animate-fade-up sheet-scroll absolute left-0 right-0 z-50 mt-1.5 max-h-[38dvh] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
           {visibleResults.length > 0 ? (
             <div className="divide-y divide-[var(--border-subtle)] py-1">
               {visibleResults.map((item, idx) => (
@@ -209,9 +215,9 @@ export function LocationAutocomplete({
                   key={`${item.lat}-${item.lng}-${idx}`}
                   type="button"
                   onClick={() => selectLocation(item)}
-                  className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-xs hover:bg-[var(--bg-subtle)] transition-colors"
+                  className="btn-press flex w-full min-h-[46px] items-center gap-2.5 px-3.5 py-2.5 text-left text-xs active:bg-[var(--bg-subtle)]"
                 >
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-signal)]" />
+                  <MapPin className="h-4 w-4 shrink-0 text-[var(--accent-signal)]" />
                   <span className="line-clamp-2 font-medium text-[var(--text-ink)]">
                     {item.label}
                   </span>
@@ -235,14 +241,14 @@ export function LocationAutocomplete({
                         lng: preset.lng,
                       })
                     }
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-subtle)] transition-colors"
+                    className="btn-press flex w-full min-h-[46px] items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left active:bg-[var(--bg-subtle)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)]">
                         <PresetIcon category={preset.category} />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[var(--text-ink)] truncate">
+                        <p className="text-xs font-bold text-[var(--text-ink)] truncate">
                           {preset.shortLabel}
                         </p>
                         <p className="text-[11px] text-[var(--text-muted)] truncate">

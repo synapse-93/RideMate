@@ -150,21 +150,21 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-up">
+    <div className="space-y-6 animate-fade-up">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] flex items-center gap-2">
-          <ShieldCheck className="h-6 w-6 text-[var(--accent-signal)]" />
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em] flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5 text-[var(--accent-signal)]" />
           Campus Admin
         </h1>
-        <p className="text-sm text-[var(--text-muted)]">
+        <p className="text-xs text-[var(--text-muted)]">
           Approve student ID badges and review community safety reports.
         </p>
       </div>
 
       {/* Pending ID Queue */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
-          <BadgeCheck className="h-5 w-5 text-[var(--verified-green)]" />
+      <section className="space-y-3">
+        <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+          <BadgeCheck className="h-4 w-4 text-[var(--verified-green)]" />
           Pending Student IDs
           <span className="font-mono text-xs rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[var(--text-muted)]">
             {pending.length}
@@ -172,19 +172,19 @@ export default function AdminPage() {
         </h2>
 
         {pending.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-xs text-[var(--text-muted)]">
             All caught up — no pending ID reviews.
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
             {pending.map((student) => (
               <div
                 key={student.id}
-                className="card-lift rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3.5"
               >
                 <div>
-                  <p className="font-bold text-base">{student.fullName}</p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="font-bold text-sm">{student.fullName}</p>
+                  <p className="text-xs text-[var(--text-muted)] break-all">
                     {student.email} · ID:{" "}
                     <span className="font-mono">
                       {student.collegeIdNumber ?? "—"}
@@ -197,29 +197,29 @@ export default function AdminPage() {
                   <img
                     src={student.idCardUrl}
                     alt={`ID card for ${student.fullName}`}
-                    className="w-full max-h-52 rounded-xl border border-[var(--border-subtle)] object-contain bg-[var(--bg-subtle)]"
+                    className="w-full max-h-48 rounded-xl border border-[var(--border-subtle)] object-contain bg-[var(--bg-subtle)]"
                   />
                 ) : (
                   <p className="text-xs text-amber-600">No ID image attached.</p>
                 )}
 
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() =>
                       void handleVerificationDecision(student.id, "APPROVED")
                     }
-                    className="btn-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--verified-green)] px-3 py-2.5 text-xs font-bold text-white"
+                    className="btn-press min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--verified-green)] px-3 text-xs font-bold text-white"
                   >
                     <Check className="h-4 w-4" />
-                    Approve Badge
+                    Approve
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       void handleVerificationDecision(student.id, "REJECTED")
                     }
-                    className="btn-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-300"
+                    className="btn-press min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-bold text-rose-600 dark:text-rose-300"
                   >
                     <X className="h-4 w-4" />
                     Reject
@@ -232,9 +232,9 @@ export default function AdminPage() {
       </section>
 
       {/* Safety Reports */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
-          <Flag className="h-5 w-5 text-rose-500" />
+      <section className="space-y-3">
+        <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+          <Flag className="h-4 w-4 text-rose-500" />
           Safety Reports
           <span className="font-mono text-xs rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[var(--text-muted)]">
             {reports.length}
@@ -242,7 +242,7 @@ export default function AdminPage() {
         </h2>
 
         {reports.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-xs text-[var(--text-muted)]">
             No safety reports filed.
           </div>
         ) : (
@@ -250,12 +250,12 @@ export default function AdminPage() {
             {reports.map((rep) => (
               <div
                 key={rep.id}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
               >
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                         rep.status === "OPEN"
                           ? "bg-rose-500/12 text-rose-600 dark:text-rose-300"
                           : rep.status === "REVIEWED"
@@ -265,24 +265,24 @@ export default function AdminPage() {
                     >
                       {rep.status}
                     </span>
-                    <span className="font-bold text-sm">{rep.reason}</span>
+                    <span className="font-bold text-xs">{rep.reason}</span>
                   </div>
                   <p className="text-xs text-[var(--text-muted)]">
                     Reported:{" "}
                     <strong className="text-[var(--text-ink)]">
                       {rep.reportedUser.fullName}
                     </strong>{" "}
-                    ({rep.reportedUser.email}) · By: {rep.reporter.fullName}
+                    · By: {rep.reporter.fullName}
                   </p>
                   {rep.details && (
-                    <p className="text-xs text-[var(--text-ink)] pt-1">
+                    <p className="text-xs text-[var(--text-ink)] pt-0.5">
                       {rep.details}
                     </p>
                   )}
                   {rep.ride && (
                     <Link
                       href={`/rides/${rep.ride.id}`}
-                      className="inline-block text-xs font-bold text-[var(--accent-signal)] hover:underline pt-1"
+                      className="inline-block text-xs font-bold text-[var(--accent-signal)] underline pt-0.5"
                     >
                       Open ride: {rep.ride.originLabel.split(",")[0]} →{" "}
                       {rep.ride.destLabel.split(",")[0]}
@@ -291,13 +291,13 @@ export default function AdminPage() {
                 </div>
 
                 {rep.status === "OPEN" && (
-                  <div className="flex gap-2 shrink-0">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() =>
                         void handleReportDecision(rep.id, "REVIEWED")
                       }
-                      className="btn-press rounded-xl bg-[var(--text-ink)] px-3.5 py-2 text-xs font-bold text-[var(--bg-surface)]"
+                      className="btn-press min-h-[42px] rounded-xl bg-[var(--text-ink)] px-3 text-xs font-bold text-[var(--bg-surface)]"
                     >
                       Mark Reviewed
                     </button>
@@ -306,7 +306,7 @@ export default function AdminPage() {
                       onClick={() =>
                         void handleReportDecision(rep.id, "DISMISSED")
                       }
-                      className="btn-press rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-bold"
+                      className="btn-press min-h-[42px] rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-bold"
                     >
                       Dismiss
                     </button>
@@ -320,22 +320,24 @@ export default function AdminPage() {
 
       {/* Recently Reviewed Students */}
       {reviewed.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+        <section className="space-y-2.5">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Recently Reviewed Students
           </h2>
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
             {reviewed.map((u) => (
               <div
                 key={u.id}
-                className="flex items-center justify-between px-4 py-3 text-xs"
+                className="flex items-center justify-between gap-2 px-3.5 py-3 text-xs"
               >
-                <div>
-                  <span className="font-bold">{u.fullName}</span>{" "}
-                  <span className="text-[var(--text-muted)]">({u.email})</span>
+                <div className="min-w-0">
+                  <p className="font-bold truncate">{u.fullName}</p>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    {u.email}
+                  </p>
                 </div>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 font-bold ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                     u.idVerificationStatus === "APPROVED"
                       ? "bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
                       : "bg-rose-500/12 text-rose-600 dark:text-rose-300"

@@ -6,12 +6,11 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
 import {
-  ArrowLeftRight,
+  ArrowUpDown,
   BadgeCheck,
   Car,
   Clock,
@@ -58,6 +57,13 @@ interface MatchedRideItem {
   };
 }
 
+const WINDOW_OPTIONS = [
+  { value: 30, label: "±30m" },
+  { value: 60, label: "±1h" },
+  { value: 120, label: "±2h" },
+  { value: 360, label: "±6h" },
+] as const;
+
 function shortPlace(label: string): string {
   const first = label.split(",")[0]?.trim();
   return first || label;
@@ -88,10 +94,10 @@ function formatVehicleTag(
   const base = baseRaw || model.trim();
   const color = colorMatch?.[1]?.trim();
 
-  if (color && `${base} · ${color}`.length <= 18) {
+  if (color && `${base} · ${color}`.length <= 16) {
     return `${base} · ${color}`;
   }
-  return base.length > 18 ? base.slice(0, 18).trim() : base;
+  return base.length > 16 ? base.slice(0, 16).trim() : base;
 }
 
 function parseLocParam(
@@ -129,22 +135,11 @@ function FindRideContent() {
 
   const [swappedCount, setSwappedCount] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
 
   const [womenOnlyEligible, setWomenOnlyEligible] = useState(false);
   const [matches, setMatches] = useState<MatchedRideItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    function handleOutside(e: MouseEvent): void {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        setFiltersOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
 
   const hasRouteFilter = Boolean(origin || dest || departureLocal);
   const activeFilterCount =
@@ -244,15 +239,15 @@ function FindRideContent() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <div className="flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em]">
+          <h1 className="text-2xl font-extrabold tracking-[-0.03em]">
             Find a Ride
           </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Verified student seats heading across Bengaluru campus corridors.
+          <p className="text-xs text-[var(--text-muted)]">
+            Verified student seats across Bengaluru campus corridors.
           </p>
         </div>
         {hasRouteFilter && (
@@ -264,190 +259,234 @@ function FindRideContent() {
               setDepartureLocal("");
               setWomenOnly(false);
             }}
-            className="btn-press inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            className="btn-press inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[11px] font-bold text-[var(--text-muted)] shrink-0"
           >
             <X className="h-3.5 w-3.5" />
-            Clear search
+            Clear
           </button>
         )}
       </div>
 
-      {/* Compact Single-Row Search Bar + Collapsible Filters Popover */}
+      {/* Connected Mobile Search Bar */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-xs"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5 shadow-xs"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <LocationAutocomplete
-              placeholder="Pickup stop…"
-              value={origin}
-              onChange={setOrigin}
-              compact
-              dotColor="orange"
+        <div className="relative space-y-2 pr-11">
+          <LocationAutocomplete
+            placeholder="Pickup stop…"
+            value={origin}
+            onChange={setOrigin}
+            compact
+            dotColor="orange"
+          />
+          <LocationAutocomplete
+            placeholder="Drop-off stop…"
+            value={dest}
+            onChange={setDest}
+            compact
+            dotColor="ink"
+          />
+
+          <button
+            type="button"
+            onClick={handleSwap}
+            aria-label="Swap pickup and destination"
+            className="btn-press absolute right-0 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+          >
+            <ArrowUpDown
+              className="h-4 w-4 transition-transform duration-300 ease-out"
+              style={{ transform: `rotate(${swappedCount * 180}deg)` }}
             />
-          </div>
+          </button>
+        </div>
 
-          <div className="flex justify-center lg:block">
-            <button
-              type="button"
-              onClick={handleSwap}
-              aria-label="Swap pickup and destination"
-              className="btn-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)] hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)]"
-            >
-              <ArrowLeftRight
-                className="h-4 w-4 transition-transform duration-300 ease-out"
-                style={{ transform: `rotate(${swappedCount * 180}deg)` }}
-              />
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="datetime-local"
+            aria-label="Preferred departure time"
+            value={departureLocal}
+            onChange={(e) => setDepartureLocal(e.target.value)}
+            className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 px-3 py-2 font-mono text-base font-medium text-[var(--text-ink)] outline-none focus:border-[var(--accent-signal)]"
+          />
 
-          <div className="flex-1 min-w-0">
-            <LocationAutocomplete
-              placeholder="Drop-off stop…"
-              value={dest}
-              onChange={setDest}
-              compact
-              dotColor="ink"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Open ride filters"
+            className={`btn-press relative inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${
+              activeFilterCount > 0
+                ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-signal)] px-1 text-[10px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
 
-          <div className="lg:w-48 shrink-0">
-            <input
-              type="datetime-local"
-              aria-label="Preferred departure time"
-              value={departureLocal}
-              onChange={(e) => setDepartureLocal(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs font-mono font-medium text-[var(--text-ink)] outline-none focus:border-[var(--accent-signal)]"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <div ref={filterRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((o) => !o)}
-                className={`btn-press inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
-                  filtersOpen || activeFilterCount > 0
-                    ? "border-[var(--accent-signal)] bg-[var(--accent-signal)]/10 text-[var(--accent-signal)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Filters
-                {activeFilterCount > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-signal)] px-1 text-[10px] font-bold text-white">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-
-              {filtersOpen && (
-                <div className="animate-fade-up absolute right-0 z-40 mt-2 w-72 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                      Ride Preferences
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setFiltersOpen(false)}
-                      className="text-[var(--text-muted)] hover:text-[var(--text-ink)]"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[var(--text-ink)]">
-                      Departure flexibility
-                    </label>
-                    <select
-                      value={windowMinutes}
-                      onChange={(e) => setWindowMinutes(Number(e.target.value))}
-                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium outline-none focus:border-[var(--accent-signal)]"
-                    >
-                      <option value={30}>±30 min window</option>
-                      <option value={60}>±60 min window</option>
-                      <option value={120}>±2 hours window</option>
-                      <option value={360}>±6 hours window</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[var(--text-ink)]">
-                        Max pickup distance
-                      </span>
-                      <span className="font-mono font-bold text-[var(--accent-signal)]">
-                        {maxPickupRadiusKm} km
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={15}
-                      step={0.5}
-                      value={maxPickupRadiusKm}
-                      onChange={(e) =>
-                        setMaxPickupRadiusKm(Number(e.target.value))
-                      }
-                      className="w-full accent-[#FF5A26]"
-                    />
-                  </div>
-
-                  {womenOnlyEligible && (
-                    <label className="flex items-center justify-between rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3 py-2.5 cursor-pointer">
-                      <span className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
-                        <Shield className="h-3.5 w-3.5" />
-                        Women-Only rides
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={womenOnly}
-                        onChange={(e) => setWomenOnly(e.target.checked)}
-                        className="h-4 w-4 accent-rose-600"
-                      />
-                    </label>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="btn-press flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-4 py-2.5 text-xs font-bold text-white hover:bg-[var(--accent-signal-hover)]"
-            >
-              <Search className="h-3.5 w-3.5" />
-              Search
-            </button>
-          </div>
+          <button
+            type="submit"
+            aria-label="Search rides"
+            className="btn-press inline-flex h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white active:bg-[var(--accent-signal-hover)]"
+          >
+            <Search className="h-4 w-4" />
+            Go
+          </button>
         </div>
       </form>
 
+      {/* Slide-Up Mobile Filter Sheet */}
+      {filtersOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ride filter preferences"
+          className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45 backdrop-blur-[2px]"
+        >
+          <button
+            type="button"
+            aria-label="Dismiss filters"
+            onClick={() => setFiltersOpen(false)}
+            className="flex-1 w-full cursor-default"
+          />
+          <div className="sheet-enter rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-5">
+            <div className="flex justify-center">
+              <span className="h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold tracking-tight">
+                Ride Preferences
+              </h2>
+              <div className="flex items-center gap-3">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWindowMinutes(60);
+                      setMaxPickupRadiusKm(5);
+                      setWomenOnly(false);
+                    }}
+                    className="text-xs font-bold text-[var(--accent-signal)]"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  aria-label="Close filters"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Departure Flexibility
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {WINDOW_OPTIONS.map((opt) => {
+                  const selected = windowMinutes === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setWindowMinutes(opt.value)}
+                      className={`btn-press min-h-[44px] rounded-xl border font-mono text-xs font-bold ${
+                        selected
+                          ? "pop-spring border-[var(--accent-signal)] bg-[var(--accent-signal)] text-white"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Max Pickup Radius
+                </span>
+                <span className="font-mono text-sm font-extrabold text-[var(--accent-signal)]">
+                  {maxPickupRadiusKm} km
+                </span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={15}
+                step={0.5}
+                value={maxPickupRadiusKm}
+                onChange={(e) => setMaxPickupRadiusKm(Number(e.target.value))}
+                className="w-full h-8 accent-[#FF5A26]"
+              />
+            </div>
+
+            {womenOnlyEligible && (
+              <label className="flex min-h-[52px] items-center justify-between rounded-2xl border border-rose-500/25 bg-rose-500/[0.06] px-4 py-3 cursor-pointer">
+                <span className="flex items-center gap-2 text-sm font-bold text-rose-700 dark:text-rose-300">
+                  <Shield className="h-4 w-4" />
+                  Women-Only rides only
+                </span>
+                <input
+                  type="checkbox"
+                  checked={womenOnly}
+                  onChange={(e) => setWomenOnly(e.target.checked)}
+                  className="h-5 w-5 accent-rose-600"
+                />
+              </label>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setFiltersOpen(false);
+                void runSearch();
+              }}
+              className="btn-press flex w-full min-h-[48px] items-center justify-center rounded-xl bg-[var(--text-ink)] text-sm font-bold text-[var(--bg-surface)]"
+            >
+              Show {matches.length} Matching{" "}
+              {matches.length === 1 ? "Ride" : "Rides"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-medium text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}
 
-      {/* Results — Tactile Transit Tickets */}
+      {/* Results — Single-Column Mobile Transit Tickets */}
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
+        <div className="space-y-3.5">
+          {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-52 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+              className="h-48 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
             />
           ))}
         </div>
       ) : matches.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center space-y-2.5">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center space-y-2.5">
           <p className="text-base font-bold">No open seats match this route</p>
-          <p className="text-sm text-[var(--text-muted)]">
-            Try widening your pickup distance in Filters, clearing the time, or{" "}
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            Try widening pickup distance in Filters, clearing departure time, or{" "}
             <Link
               href="/offer"
-              className="font-bold text-[var(--accent-signal)] hover:underline"
+              className="font-bold text-[var(--accent-signal)] underline"
             >
               offering your own ride
             </Link>
@@ -455,7 +494,7 @@ function FindRideContent() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="space-y-3.5">
           {matches.map(({ ride, pickupDistKm, timeDeltaMin }, idx) => {
             const seatsTaken = Math.max(0, ride.seatsTotal - ride.seatsAvailable);
             const autoSavings = Math.max(
@@ -468,7 +507,7 @@ function FindRideContent() {
                 : pickupDistKm !== null
                 ? `${pickupDistKm} km pickup`
                 : timeDeltaMin !== null
-                ? `${timeDeltaMin} min flex`
+                ? `${timeDeltaMin}m flex`
                 : "Route match"
               : `${ride.seatsAvailable} ${
                   ride.seatsAvailable === 1 ? "seat" : "seats"
@@ -478,11 +517,11 @@ function FindRideContent() {
               <Link
                 key={ride.id}
                 href={`/rides/${ride.id}`}
-                style={{ animationDelay: `${idx * 50}ms` }}
-                className="card-enter card-lift group relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-signal)]/60 flex flex-col justify-between overflow-hidden"
+                style={{ animationDelay: `${idx * 40}ms` }}
+                className="card-enter card-lift group block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
               >
-                {/* Top Route Block */}
-                <div className="p-5 flex items-start justify-between gap-4">
+                {/* Ticket Main Body */}
+                <div className="p-4 flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
@@ -495,29 +534,28 @@ function FindRideContent() {
                         {proximityBadge}
                       </span>
                       {autoSavings > 20 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
                           <Sparkles className="h-3 w-3" />
-                          Save ~₹{autoSavings} vs Auto
+                          Save ~₹{autoSavings}
                         </span>
                       )}
                       {ride.womenOnly && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
                           <Shield className="h-3 w-3" />
                           Women-Only
                         </span>
                       )}
                     </div>
 
-                    {/* Vertical Dotted Route Spine with Gliding Orange Dot on Hover */}
-                    <div className="relative pl-5 space-y-2 pt-0.5">
-                      <span className="absolute left-[5px] top-2.5 bottom-2.5 border-l-2 border-dotted border-[var(--border-subtle)]" />
+                    <div className="relative pl-4 space-y-1.5">
+                      <span className="absolute left-[4px] top-2.5 bottom-2.5 border-l-2 border-dotted border-[var(--border-subtle)]" />
                       <span
                         aria-hidden="true"
-                        className="route-glide-dot pointer-events-none absolute left-[2px] top-2 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
+                        className="route-glide-dot pointer-events-none absolute left-[1px] top-2 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
                       />
 
                       <div className="relative">
-                        <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
+                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
                         <p className="text-sm font-bold text-[var(--text-ink)] truncate">
                           {shortPlace(ride.originLabel)}
                         </p>
@@ -528,7 +566,7 @@ function FindRideContent() {
                       </p>
 
                       <div className="relative">
-                        <span className="absolute -left-5 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
+                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--text-ink)] ring-4 ring-[var(--bg-surface)]" />
                         <p className="text-sm font-bold text-[var(--text-ink)] truncate">
                           {shortPlace(ride.destLabel)}
                         </p>
@@ -536,19 +574,19 @@ function FindRideContent() {
                     </div>
                   </div>
 
-                  {/* Right Fare + Seat Dots + Time */}
-                  <div className="shrink-0 text-right space-y-2.5">
+                  {/* Right Fare + Seats + Departure */}
+                  <div className="shrink-0 text-right space-y-2">
                     <div>
-                      <p className="font-mono text-xl font-bold tracking-tight text-[var(--text-ink)]">
+                      <p className="font-mono text-xl font-extrabold tracking-tight text-[var(--text-ink)]">
                         {formatInr(ride.costPerSeatInr)}
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
+                      <p className="text-[10px] text-[var(--text-muted)]">
                         per seat
                       </p>
                     </div>
 
                     <div
-                      className="flex items-center justify-end gap-1.5"
+                      className="flex items-center justify-end gap-1"
                       title={`${ride.seatsAvailable} of ${ride.seatsTotal} seats available`}
                     >
                       {Array.from({ length: ride.seatsTotal }).map((_, i) => {
@@ -581,7 +619,7 @@ function FindRideContent() {
                   </div>
                 </div>
 
-                {/* Ticket Tear-Line with Semicircular Left & Right Cutouts */}
+                {/* Ticket Tear-Line */}
                 <div className="relative flex items-center">
                   <span
                     aria-hidden="true"
@@ -594,9 +632,9 @@ function FindRideContent() {
                   />
                 </div>
 
-                {/* Ticket Footer: Driver Info + Clean Vehicle Pill */}
-                <div className="flex items-center justify-between gap-3 bg-[var(--bg-subtle)]/55 px-5 py-3 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                {/* Ticket Footer */}
+                <div className="flex items-center justify-between gap-2 bg-[var(--bg-subtle)]/55 px-4 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-ink)] text-[10px] font-bold text-[var(--bg-surface)]">
                       {getInitials(ride.driver.fullName)}
                     </span>
@@ -618,7 +656,7 @@ function FindRideContent() {
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)] shrink-0 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)] shrink-0 whitespace-nowrap">
                     <Car className="h-3 w-3 shrink-0 text-[var(--accent-signal)]" />
                     {formatVehicleTag(
                       ride.driver.vehicleModel,

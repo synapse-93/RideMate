@@ -24,6 +24,11 @@ export const metadata: Metadata = {
   description:
     "Share daily campus commutes with verified college students. Fair fuel splits, direct routes, and women-only options across Bengaluru.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "RideMate",
+  },
 };
 
 export const viewport: Viewport = {
@@ -33,8 +38,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 interface RootLayoutProps {
