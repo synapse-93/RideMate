@@ -3,6 +3,28 @@
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 
+function safeWebVibrate(pattern: number | number[]): void {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.vibrate !== "function"
+  ) {
+    return;
+  }
+  const activation = (
+    navigator as Navigator & {
+      userActivation?: { hasBeenActive?: boolean };
+    }
+  ).userActivation;
+  if (activation && activation.hasBeenActive === false) {
+    return;
+  }
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // Ignore unsupported vibrate
+  }
+}
+
 export async function hapticImpact(
   style: "light" | "medium" | "heavy" = "light"
 ): Promise<void> {
@@ -23,13 +45,7 @@ export async function hapticImpact(
     }
   }
 
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate(style === "heavy" ? 35 : style === "medium" ? 20 : 10);
-    } catch {
-      // Ignore unsupported vibrate
-    }
-  }
+  safeWebVibrate(style === "heavy" ? 35 : style === "medium" ? 20 : 10);
 }
 
 export async function hapticNotify(
@@ -52,15 +68,9 @@ export async function hapticNotify(
     }
   }
 
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate(
-        kind === "error" ? [140, 60, 200] : kind === "warning" ? [100, 60, 100] : [50]
-      );
-    } catch {
-      // Ignore
-    }
-  }
+  safeWebVibrate(
+    kind === "error" ? [140, 60, 200] : kind === "warning" ? [100, 60, 100] : [50]
+  );
 }
 
 export function hapticVibratePattern(pattern: number[]): void {
@@ -74,24 +84,9 @@ export function hapticVibratePattern(pattern: number[]): void {
     return;
   }
 
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      // Ignore
-    }
-  }
+  safeWebVibrate(pattern);
 }
 
 export function hapticStop(): void {
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.vibrate === "function"
-  ) {
-    try {
-      navigator.vibrate(0);
-    } catch {
-      // Ignore
-    }
-  }
+  safeWebVibrate(0);
 }

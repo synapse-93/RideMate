@@ -296,7 +296,7 @@ export default function TripsPage() {
                       <span className="absolute left-[4px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
                       <span
                         aria-hidden="true"
-                        className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
+                        className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#2563EB]"
                       />
                       <div className="relative">
                         <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />
@@ -413,7 +413,7 @@ export default function TripsPage() {
                     <span className="absolute left-[4px] top-2 bottom-2 border-l-2 border-dotted border-[var(--border-subtle)]" />
                     <span
                       aria-hidden="true"
-                      className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#FF5A26]"
+                      className="route-glide-dot pointer-events-none absolute left-[1px] top-1.5 h-2 w-2 rounded-full bg-[var(--accent-signal)] shadow-[0_0_8px_#2563EB]"
                     />
                     <div className="relative">
                       <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)] ring-4 ring-[var(--bg-surface)]" />

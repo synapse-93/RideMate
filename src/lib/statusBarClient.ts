@@ -6,7 +6,11 @@ import { StatusBar, Style } from "@capacitor/status-bar";
 export async function syncNativeStatusBar(
   theme: "light" | "dark"
 ): Promise<void> {
-  if (typeof window === "undefined" || !Capacitor.isNativePlatform()) {
+  if (
+    typeof window === "undefined" ||
+    !Capacitor.isNativePlatform() ||
+    !Capacitor.isPluginAvailable("StatusBar")
+  ) {
     return;
   }
 
@@ -16,7 +20,7 @@ export async function syncNativeStatusBar(
       style: theme === "dark" ? Style.Dark : Style.Light,
     });
     await StatusBar.setBackgroundColor({
-      color: theme === "dark" ? "#0F1115" : "#F6F4EE",
+      color: theme === "dark" ? "#0B1220" : "#F8FAFC",
     });
   } catch {
     // Ignore on platforms where StatusBar API is partially restricted

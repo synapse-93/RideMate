@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     ".codex/**",
     ".github/**",
     "android/**",
+    "public/maplibre-gl-csp-worker.js",
   ]),
 ]);
 

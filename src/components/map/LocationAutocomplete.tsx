@@ -276,11 +276,8 @@ export function LocationAutocomplete({
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-[var(--text-ink)]">
                       {locatingGps
-                        ? "Locating via GPS…"
+                        ? "Finding location…"
                         : "Use my current location"}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Live GPS pin &amp; street name
                     </p>
                   </div>
                 </button>

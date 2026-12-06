@@ -7,10 +7,10 @@ import {
   ArrowUpDown,
   ChevronRight,
   Clock,
+  Compass,
   LocateFixed,
-  PlusCircle,
+  Plus,
   Search,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import {
@@ -22,16 +22,11 @@ import { BottomSheet, type SheetDetent } from "@/components/ui/BottomSheet";
 import { hapticImpact } from "@/lib/hapticsClient";
 import { getCurrentLocationWithLabel } from "@/lib/locationClient";
 import { BENGALURU_CENTER, CAMPUS_PRESETS } from "@/lib/presets";
-import { useCurrentUser } from "@/lib/useCurrentUser";
 
-const SAVED_CAMPUS_STOPS = [
-  { id: "rvce", title: "RVCE Campus", sub: "Mysore Road · Major hub" },
-  {
-    id: "indiranagar",
-    title: "Indiranagar Metro",
-    sub: "100 Ft Rd · Purple Line",
-  },
-  { id: "pesu", title: "PES University", sub: "Outer Ring Rd · Banashankari" },
+const QUICK_STOPS = [
+  { id: "rvce", title: "RVCE Campus", sub: "Mysore Road" },
+  { id: "indiranagar", title: "Indiranagar Metro", sub: "100 Ft Road" },
+  { id: "pesu", title: "PES University", sub: "Outer Ring Road" },
 ] as const;
 
 function buildFindUrl(
@@ -55,14 +50,14 @@ function buildFindUrl(
 
 export function HomeCommandHub() {
   const router = useRouter();
-  const { user } = useCurrentUser();
   const [detent, setDetent] = useState<SheetDetent>("collapsed");
-  const [searchSheetOpen, setSearchSheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [origin, setOrigin] = useState<SelectedLocation | null>(null);
   const [dest, setDest] = useState<SelectedLocation | null>(null);
-  const [locatingQuickGps, setLocatingQuickGps] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
-  const bottomPaddingPx = detent === "collapsed" ? 275 : 440;
+  const bottomPaddingPx = detent === "collapsed" ? 285 : 440;
 
   function handleSwap(): void {
     void hapticImpact("light");
@@ -74,145 +69,136 @@ export function HomeCommandHub() {
   function handleSearch(e: FormEvent): void {
     e.preventDefault();
     void hapticImpact("medium");
-    setSearchSheetOpen(false);
+    setSearchOpen(false);
     router.push(buildFindUrl(origin, dest));
   }
 
-  async function handleQuickGpsPickup(): Promise<void> {
-    if (locatingQuickGps) return;
-    setLocatingQuickGps(true);
+  async function handleUseMyLocation(): Promise<void> {
+    if (locating) return;
+    setLocating(true);
+    setGpsError(null);
     void hapticImpact("light");
     try {
-      const resolved = await getCurrentLocationWithLabel({ timeoutMs: 6500 });
+      const resolved = await getCurrentLocationWithLabel({ timeoutMs: 7000 });
       if (resolved) {
         setOrigin({
           label: resolved.label,
           lat: resolved.lat,
           lng: resolved.lng,
         });
+        setSearchOpen(true);
+      } else {
+        setGpsError("Couldn't read GPS. Check location permission or pick a stop.");
       }
-      setSearchSheetOpen(true);
     } finally {
-      setLocatingQuickGps(false);
+      setLocating(false);
     }
   }
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden">
-      {/* LAYER 0: Full-Bleed MapLibre GL Vector Map */}
+      {/* Live Full-Bleed Bengaluru Map */}
       <RideMap
         origin={
           origin ?? {
             lat: BENGALURU_CENTER.lat,
             lng: BENGALURU_CENTER.lng,
-            label: "Bengaluru Campus Corridor",
+            label: "Bengaluru",
           }
         }
         dest={dest}
-        onGpsLocate={(loc) =>
-          setOrigin({ label: loc.label, lat: loc.lat, lng: loc.lng })
-        }
+        onGpsLocate={(loc) => {
+          setGpsError(null);
+          setOrigin({ label: loc.label, lat: loc.lat, lng: loc.lng });
+        }}
         bottomPaddingPx={bottomPaddingPx}
         topPaddingPx={68}
         frameClassName=""
         heightClassName="h-full"
       />
 
-      {/* LAYER 1: 2-Detent Draggable Uber/Rapido Thumb-Zone Sheet */}
+      {/* Clean 2-Detent Action Sheet */}
       <BottomSheet
         detent={detent}
         onDetentChange={setDetent}
-        collapsedHeightPx={210}
-        expandedHeightVh={68}
+        collapsedHeightPx={222}
+        expandedHeightVh={66}
         bottomOffsetPx={64}
-        header={
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            {user ? (
-              <p className="truncate text-xs font-semibold text-[var(--text-muted)]">
-                Hi,{" "}
-                <strong className="text-[var(--text-ink)]">
-                  {user.fullName.split(" ")[0]}
-                </strong>
-                {user.username ? ` · @${user.username}` : ""}
-              </p>
-            ) : (
-              <Link
-                href="/login"
-                onPointerDown={(e) => e.stopPropagation()}
-                className="text-xs font-bold text-[var(--accent-signal)]"
-              >
-                Sign in with college account →
-              </Link>
-            )}
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--verified-green)]/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--verified-green)]">
-              <ShieldCheck className="h-3 w-3" />
-              Fuel Split
-            </span>
-          </div>
-        }
       >
-        <div className="space-y-4 pt-1">
-          {/* Signature "Where to?" Pill Search Trigger + Quick Offer Pill */}
-          <div className="flex h-[54px] items-center justify-between gap-2 rounded-full bg-[var(--bg-subtle)] pl-4 pr-2">
-            <button
-              type="button"
-              onClick={() => {
-                void hapticImpact("light");
-                setSearchSheetOpen(true);
-              }}
-              className="btn-press flex min-w-0 flex-1 items-center gap-3 text-left"
-            >
-              <Search className="h-5 w-5 shrink-0 stroke-[2.4] text-[var(--text-ink)]" />
-              <span className="truncate text-base font-extrabold tracking-tight text-[var(--text-ink)]">
-                {dest ? dest.label.split(",")[0] : "Where to?"}
-              </span>
-            </button>
+        <div className="space-y-3">
+          {/* Primary Destination Bar */}
+          <button
+            type="button"
+            onClick={() => {
+              void hapticImpact("light");
+              setSearchOpen(true);
+            }}
+            className="btn-press flex h-[52px] w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 text-left"
+          >
+            <Search className="h-5 w-5 shrink-0 stroke-[2.4] text-[var(--accent-signal)]" />
+            <span className="truncate text-base font-bold text-[var(--text-ink)]">
+              {dest ? dest.label.split(",")[0] : "Where are you going?"}
+            </span>
+          </button>
 
+          {/* Two Unmistakable Core Actions */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href={buildFindUrl(origin, dest)}
+              onClick={() => void hapticImpact("light")}
+              className="btn-press flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] px-3 text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)]"
+            >
+              <Compass className="h-4 w-4" />
+              Find Ride
+            </Link>
             <Link
               href="/offer"
               onClick={() => void hapticImpact("light")}
-              className="btn-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] shadow-2xs"
+              className="btn-press flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm font-extrabold text-[var(--text-ink)]"
             >
-              <PlusCircle className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-              Offer
+              <Plus className="h-4 w-4 text-[var(--accent-signal)]" />
+              Offer Ride
             </Link>
           </div>
 
-          {/* 1-Tap Live GPS Pickup Row */}
+          {/* Quiet 1-Tap Current Location Button */}
           <button
             type="button"
-            onClick={() => void handleQuickGpsPickup()}
-            className="btn-press flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left"
+            onClick={() => void handleUseMyLocation()}
+            className="btn-press flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-xs font-semibold text-[var(--text-muted)] active:bg-[var(--bg-subtle)]"
           >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]">
-                <LocateFixed className="h-4 w-4" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-extrabold text-[var(--text-ink)]">
-                  {locatingQuickGps
-                    ? "Detecting your live GPS location…"
-                    : origin
-                    ? `Pickup: ${origin.label.split(",")[0]}`
-                    : "Use my current location"}
-                </span>
-                <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                  {origin
-                    ? "Tap to change pickup or destination"
-                    : "Fastest way to match nearby student drivers"}
-                </span>
+            <span className="flex min-w-0 items-center gap-2">
+              <LocateFixed className="h-4 w-4 shrink-0 text-[var(--verified-green)]" />
+              <span className="truncate text-[var(--text-ink)]">
+                {locating
+                  ? "Finding your location…"
+                  : origin
+                  ? `From: ${origin.label.split(",")[0]}`
+                  : "Use my current location"}
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
           </button>
 
-          {/* Saved Campus & Metro Quick Stops (revealed cleanly when expanded) */}
-          <div className={`space-y-1 pt-4 transition-opacity duration-200 ${detent === "expanded" ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
-            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Campus &amp; Metro Hubs
+          {gpsError && (
+            <p className="px-2 text-xs font-medium text-amber-600 dark:text-amber-300">
+              {gpsError}
+            </p>
+          )}
+
+          {/* Quick Campus Stops (visible cleanly when dragged up) */}
+          <div
+            className={`space-y-1 pt-3 transition-opacity duration-200 ${
+              detent === "expanded"
+                ? "opacity-100"
+                : "pointer-events-none opacity-0"
+            }`}
+          >
+            <p className="px-1 text-xs font-bold text-[var(--text-muted)]">
+              Popular stops
             </p>
             <div className="divide-y divide-[var(--border-subtle)]">
-              {SAVED_CAMPUS_STOPS.map((stop) => {
+              {QUICK_STOPS.map((stop) => {
                 const preset = CAMPUS_PRESETS.find((p) => p.id === stop.id);
                 return (
                   <button
@@ -229,7 +215,7 @@ export function HomeCommandHub() {
                       setDest(selected);
                       router.push(buildFindUrl(origin, selected));
                     }}
-                    className="btn-press flex min-h-[54px] w-full items-center justify-between gap-3 py-2.5 text-left"
+                    className="btn-press flex min-h-[52px] w-full items-center justify-between gap-3 py-2 text-left"
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]">
@@ -253,22 +239,22 @@ export function HomeCommandHub() {
         </div>
       </BottomSheet>
 
-      {/* Full-Height Route Picker Modal when "Where to?" is tapped */}
-      {searchSheetOpen && (
+      {/* Clean Route Picker Overlay */}
+      {searchOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Plan your campus ride"
+          aria-label="Choose route"
           className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[var(--bg-canvas)] pt-safe"
         >
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
-            <h2 className="text-base font-extrabold tracking-tight text-[var(--text-ink)]">
-              Plan your ride
+            <h2 className="text-base font-extrabold text-[var(--text-ink)]">
+              Choose route
             </h2>
             <button
               type="button"
-              onClick={() => setSearchSheetOpen(false)}
-              aria-label="Close route search"
+              onClick={() => setSearchOpen(false)}
+              aria-label="Close"
               className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
             >
               <X className="h-4 w-4" />
@@ -283,15 +269,15 @@ export function HomeCommandHub() {
               <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <LocationAutocomplete
-                    placeholder="Pickup (GPS or Bengaluru stop)"
+                    placeholder="Pickup location"
                     value={origin}
                     onChange={setOrigin}
-                    dotColor="orange"
+                    dotColor="green"
                     allowCurrentLocation
                     compact
                   />
                   <LocationAutocomplete
-                    placeholder="Where to? (Campus, Metro, Hub)"
+                    placeholder="Destination"
                     value={dest}
                     onChange={setDest}
                     dotColor="ink"
@@ -301,14 +287,14 @@ export function HomeCommandHub() {
                 <button
                   type="button"
                   onClick={handleSwap}
-                  aria-label="Swap pickup and destination"
+                  aria-label="Swap locations"
                   className="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
                 >
                   <ArrowUpDown className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2">
                 {CAMPUS_PRESETS.slice(0, 5).map((preset) => (
                   <button
                     key={preset.id}
@@ -333,10 +319,10 @@ export function HomeCommandHub() {
 
             <button
               type="submit"
-              className="btn-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white shadow-[0_10px_24px_-8px_rgba(255,90,38,0.5)] active:bg-[var(--accent-signal-hover)]"
+              className="btn-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)]"
             >
               <Search className="h-4 w-4" />
-              Find Matching Student Rides
+              Find Rides
             </button>
           </form>
         </div>

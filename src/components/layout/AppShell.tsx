@@ -14,7 +14,6 @@ import {
 import {
   ArrowLeft,
   Bell,
-  Car,
   Compass,
   Home,
   LogIn,
@@ -26,6 +25,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { RideMateLogo } from "@/components/brand/RideMateLogo";
 import {
   NotificationsDrawer,
   type NotificationItem,
@@ -51,7 +51,7 @@ const MOBILE_TAB_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/find", label: "Find", icon: Compass },
   { href: "/trips", label: "Trips", icon: Ticket },
-  { href: "/profile", label: "Account", icon: User },
+  { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
 const BLR_EASTER_LINES = [
@@ -393,11 +393,9 @@ export function AppShell({ children }: AppShellProps) {
                 <Link
                   href="/"
                   onClick={handleBrandTap}
-                  className="btn-press flex h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pl-2 pr-3.5 text-sm font-extrabold tracking-tight shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)] backdrop-blur-md"
+                  className="btn-press flex h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pl-1.5 pr-3.5 text-sm font-extrabold tracking-tight shadow-[0_6px_18px_-6px_rgba(11,18,32,0.28)] backdrop-blur-md"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)] text-white">
-                    <Car className="h-3.5 w-3.5 stroke-[2.4]" />
-                  </span>
+                  <RideMateLogo size={30} />
                   <span className="tracking-[-0.03em]">RideMate</span>
                 </Link>
               ) : mapOverlayMode ? (
@@ -405,7 +403,7 @@ export function AppShell({ children }: AppShellProps) {
                   type="button"
                   onClick={() => router.back()}
                   aria-label="Go back"
-                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--text-ink)] shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)] backdrop-blur-md"
+                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--text-ink)] shadow-[0_6px_18px_-6px_rgba(11,18,32,0.28)] backdrop-blur-md"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -415,9 +413,7 @@ export function AppShell({ children }: AppShellProps) {
                   onClick={handleBrandTap}
                   className="btn-press flex min-h-[44px] items-center gap-2 text-base font-extrabold tracking-tight"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white">
-                    <Car className="h-4 w-4 stroke-[2.4]" />
-                  </span>
+                  <RideMateLogo size={32} />
                   <span className="tracking-[-0.03em]">RideMate</span>
                 </Link>
               )}
@@ -466,7 +462,7 @@ export function AppShell({ children }: AppShellProps) {
                     href="/login"
                     className={`btn-press inline-flex h-11 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-4 text-xs font-bold text-white ${
                       mapOverlayMode
-                        ? "shadow-[0_6px_18px_-6px_rgba(255,90,38,0.45)]"
+                        ? "shadow-[0_6px_18px_-6px_rgba(37,99,235,0.45)]"
                         : ""
                     }`}
                   >

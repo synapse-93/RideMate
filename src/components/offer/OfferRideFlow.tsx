@@ -239,14 +239,14 @@ export function OfferRideFlow() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-base font-extrabold tracking-tight text-[var(--text-ink)]">
-                {step === 1 ? "Set your route" : "Seats & fuel split"}
+                {step === 1 ? "Offer a ride" : "Time, seats & price"}
               </h1>
               <p className="text-[11px] text-[var(--text-muted)]">
                 {step === 1
-                  ? `Tap map to pin ${pickMode === "ORIGIN" ? "start" : "drop-off"} or use GPS`
+                  ? `Tap map to set ${pickMode === "ORIGIN" ? "start" : "destination"}`
                   : distanceKm > 0
                   ? `${distanceKm.toFixed(1)} km · ~${estimatedDurationMin} min`
-                  : "Fair peer-to-peer fuel cost sharing"}
+                  : "Set departure details"}
               </p>
             </div>
             <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-ink)]">
@@ -293,18 +293,18 @@ export function OfferRideFlow() {
             <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3">
               <div className="min-w-0 flex-1 space-y-2.5">
                 <LocationAutocomplete
-                  placeholder="Start (Use GPS or campus stop)"
+                  placeholder="From (GPS or stop)"
                   value={origin}
                   onChange={(loc) => {
                     setOrigin(loc);
                     if (loc && !dest) setPickMode("DEST");
                   }}
-                  dotColor="orange"
+                  dotColor="green"
                   allowCurrentLocation
                   compact
                 />
                 <LocationAutocomplete
-                  placeholder="Destination (Campus, Metro, Hub)"
+                  placeholder="To (Destination)"
                   value={dest}
                   onChange={setDest}
                   dotColor="ink"
@@ -347,7 +347,7 @@ export function OfferRideFlow() {
               disabled={!origin || !dest}
               className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] px-4 text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-45"
             >
-              Continue to Seats &amp; Split
+              Next
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

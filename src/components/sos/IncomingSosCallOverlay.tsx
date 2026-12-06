@@ -422,7 +422,7 @@ export function IncomingSosCallOverlay({
               className="sos-radar-ring absolute inset-0 rounded-full border border-rose-400/35"
               style={{ animationDelay: "1.4s" }}
             />
-            <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-[#FF5A26] text-2xl font-extrabold shadow-2xl">
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-rose-300/60 bg-gradient-to-br from-rose-600 to-rose-700 text-2xl font-extrabold shadow-2xl">
               {getInitials(activeIncoming.sender.fullName, "SO")}
             </div>
           </div>

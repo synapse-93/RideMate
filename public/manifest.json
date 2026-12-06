@@ -1,11 +1,11 @@
 {
-  "name": "RideMate — Verified Campus Carpooling",
+  "name": "RideMate — Campus Carpooling",
   "short_name": "RideMate",
-  "description": "Peer-to-peer campus rides with fair fuel splits, live maps, and @username SOS safety.",
+  "description": "Share daily Bengaluru college rides with verified students.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F6F4EE",
-  "theme_color": "#F6F4EE",
+  "background_color": "#0B1220",
+  "theme_color": "#2563EB",
   "orientation": "portrait-primary",
   "icons": [
     {

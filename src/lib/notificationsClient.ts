@@ -56,7 +56,7 @@ async function ensureNativeAndroidChannels(): Promise<void> {
       visibility: 1,
       vibration: true,
       lights: true,
-      lightColor: "#FF5A26",
+      lightColor: "#2563EB",
     });
     await LocalNotifications.createChannel({
       id: "ridemate_general",

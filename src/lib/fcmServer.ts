@@ -176,7 +176,7 @@ export async function sendFcmToTokens(
                 ttl: "3600s",
                 notification: {
                   channel_id: "ridemate_general",
-                  color: "#FF5A26",
+                  color: "#2563EB",
                 },
               },
             };

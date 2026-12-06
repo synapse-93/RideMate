@@ -2,36 +2,41 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================================================
+   Midnight Transit Color System
+   Porcelain White / Deep Midnight Navy + Electric Cobalt + Emerald Trust
+   ============================================================================ */
+
 :root {
-  --bg-canvas: #F6F4EE;
-  --bg-desk: #EAE6DC;
+  --bg-canvas: #F8FAFC;
+  --bg-desk: #E2E8F0;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EFECE4;
-  --border-subtle: #E5E0D5;
-  --text-ink: #141517;
-  --text-muted: #64666B;
-  --accent-signal: #FF5A26;
-  --accent-signal-hover: #E54918;
-  --verified-green: #15803D;
+  --bg-subtle: #F1F5F9;
+  --border-subtle: #E2E8F0;
+  --text-ink: #0B1220;
+  --text-muted: #475569;
+  --accent-signal: #2563EB;
+  --accent-signal-hover: #1D4ED8;
+  --verified-green: #059669;
   color-scheme: light;
 }
 
 .dark {
-  --bg-canvas: #0F1115;
-  --bg-desk: #08090C;
-  --bg-surface: #171A21;
-  --bg-subtle: #1F232C;
-  --border-subtle: #282D38;
-  --text-ink: #F5F3EE;
-  --text-muted: #9499A6;
-  --accent-signal: #FF6B3D;
-  --accent-signal-hover: #FF5A26;
-  --verified-green: #22C55E;
+  --bg-canvas: #0B1220;
+  --bg-desk: #050914;
+  --bg-surface: #111A2E;
+  --bg-subtle: #18233C;
+  --border-subtle: #24324F;
+  --text-ink: #F8FAFC;
+  --text-muted: #94A3B8;
+  --accent-signal: #3B82F6;
+  --accent-signal-hover: #2563EB;
+  --verified-green: #10B981;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -52,26 +57,27 @@
     overscroll-behavior-y: none;
   }
 
-  /* Ambient desk surface outside the 430px mobile app frame on large screens */
+  /* Ambient desk backdrop outside the 430px phone frame on wide screens */
   @media (min-width: 480px) {
     body {
       background-color: var(--bg-desk);
-      background-image: radial-gradient(rgba(20, 21, 23, 0.055) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(11, 18, 32, 0.06) 1px, transparent 1px);
       background-size: 20px 20px;
     }
 
     .dark body {
       background-color: var(--bg-desk);
-      background-image: radial-gradient(rgba(245, 243, 238, 0.06) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
       background-size: 20px 20px;
     }
   }
 
-  /* Mobile-native 16px floor on inputs/selects/textareas stops iOS Safari auto-zoom */
+  /* 16px floor on inputs stops mobile Safari / Android WebView auto-zoom */
   input,
   select,
   textarea {
     font-size: 16px;
+    caret-color: var(--accent-signal);
   }
 
   button,
@@ -94,13 +100,8 @@
   }
 
   ::selection {
-    background-color: rgba(255, 90, 38, 0.22);
+    background-color: rgba(37, 99, 235, 0.22);
     color: var(--text-ink);
-  }
-
-  input,
-  textarea {
-    caret-color: var(--accent-signal);
   }
 }
 
@@ -112,7 +113,6 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Native snap-scroll rail helper */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -142,10 +142,6 @@
   will-change: transform, opacity;
 }
 
-/* ============================================================================
-   GPU-Accelerated Micro-Animations
-   ============================================================================ */
-
 @keyframes fadeUp {
   from {
     opacity: 0;
@@ -168,38 +164,12 @@
   }
 }
 
-@keyframes routeGlide {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  18% {
-    opacity: 1;
-  }
-  82% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(42px);
-    opacity: 0;
-  }
-}
-
 @keyframes pillSettle {
   0% {
     transform: scale(0.95);
   }
   100% {
     transform: scale(1);
-  }
-}
-
-@keyframes shimmerSweep {
-  0% {
-    transform: translateX(-140%) skewX(-20deg);
-  }
-  100% {
-    transform: translateX(260%) skewX(-20deg);
   }
 }
 
@@ -219,7 +189,7 @@
 
 .animate-fade-up,
 .card-enter {
-  animation: fadeUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .sheet-enter {
@@ -227,7 +197,7 @@
 }
 
 .pill-settle {
-  animation: pillSettle 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pillSettle 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .card-lift {
@@ -240,55 +210,15 @@
   transform: scale(0.985);
 }
 
-/* Gate hover lift & glide only to hover-capable fine pointers (prevents sticky hover on phones) */
 @media (hover: hover) and (pointer: fine) {
   .card-lift:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 26px -14px rgba(20, 21, 23, 0.16);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -14px rgba(11, 18, 32, 0.16);
   }
 
   .dark .card-lift:hover {
-    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.58);
+    box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.55);
   }
-
-  .group:hover .route-glide-dot {
-    animation: routeGlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  }
-}
-
-.route-glide-dot {
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-/* Subtle diagonal shimmer across Verified Student badge */
-.shimmer-badge {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer-badge::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.55),
-    transparent
-  );
-  animation: shimmerSweep 3.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.dark .shimmer-badge::after {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.28),
-    transparent
-  );
 }
 
 .confetti-particle {
@@ -304,11 +234,11 @@
 }
 
 .btn-press:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* ============================================================================
-   Free OpenFreeMap Vector Map Styling (MapLibre GL, Zero Paid APIs)
+   MapLibre GL Vector Map Styling (Zero Paid APIs)
    ============================================================================ */
 
 .maplibregl-map {
@@ -326,21 +256,21 @@
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
-  background-color: rgba(255, 255, 255, 0.78);
+  background-color: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(6px);
   border-radius: 9999px;
   font-size: 10px;
 }
 
 .dark .maplibregl-ctrl-attrib.maplibregl-compact {
-  background-color: rgba(23, 26, 33, 0.8);
-  color: #9499a6;
+  background-color: rgba(17, 26, 46, 0.85);
+  color: #94a3b8;
 }
 
 .maplibregl-popup-content {
   border-radius: 12px !important;
   padding: 6px 10px !important;
-  box-shadow: 0 10px 24px -8px rgba(20, 21, 23, 0.28) !important;
+  box-shadow: 0 10px 24px -8px rgba(11, 18, 32, 0.3) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -348,9 +278,7 @@
   .card-enter,
   .sheet-enter,
   .pill-settle,
-  .shimmer-badge::after,
-  .sos-radar-ring,
-  .route-glide-dot {
+  .sos-radar-ring {
     animation: none !important;
     transition: none !important;
   }

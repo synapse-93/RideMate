@@ -36,8 +36,9 @@ Unlike commercial cab or bike-taxi aggregators (Uber, Rapido) that charge dynami
 ## Brand Commitments
 
 - Brand name: **RideMate** (Bengaluru student campus carpooling).
-- Voice: Concise, trustworthy, calm under urgency (especially SOS), practical student-to-student tone — never corporate fluff or cab-aggregator marketing hype.
-- Existing Warm Cream / Deep Ink / Signal Orange + Verified Emerald identity and subtle Bengaluru commute personality (e.g., 5-tap logo Easter egg) are retained and sharpened for Uber/Rapido-grade phone spatial minimalism.
+- Visual identity: **Midnight Transit** — Porcelain White (`#F8FAFC`) / Deep Midnight Navy (`#0B1220`) paired with Electric Cobalt (`#2563EB`) routes and Emerald (`#10B981`) verified trust signals.
+- Logo: Custom **Split-Route Pin Monogram** (`src/components/brand/RideMateLogo.tsx`, PWA SVG icons, and Android adaptive launcher vector).
+- Voice: Plain, everyday student language — zero clutter, zero marketing fluff, clear labels on every button.
 
 ## Evidence on Hand
 

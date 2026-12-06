@@ -29,15 +29,118 @@ function mapCapacitorPermission(
   return "prompt";
 }
 
+function hasNativeGeolocation(): boolean {
+  return (
+    Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Geolocation")
+  );
+}
+
+function getBrowserPositionOnce(options: {
+  enableHighAccuracy: boolean;
+  timeout: number;
+  maximumAge: number;
+}): Promise<{ coords: LiveCoordinates | null; denied: boolean }> {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+    return Promise.resolve({ coords: null, denied: false });
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const hardTimer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve({ coords: null, denied: false });
+      }
+    }, options.timeout + 600);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(hardTimer);
+        resolve({
+          coords: {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            accuracyMeters: pos.coords.accuracy,
+          },
+          denied: false,
+        });
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(hardTimer);
+        resolve({
+          coords: null,
+          denied: err.code === err.PERMISSION_DENIED,
+        });
+      },
+      options
+    );
+  });
+}
+
+async function getNativePositionWithFallback(
+  timeoutMs: number,
+  highAccuracy: boolean
+): Promise<LiveCoordinates | null> {
+  if (!hasNativeGeolocation()) return null;
+
+  try {
+    const perms = await Geolocation.checkPermissions();
+    if (perms.location !== "granted" && perms.coarseLocation !== "granted") {
+      const req = await Geolocation.requestPermissions({
+        permissions: ["location", "coarseLocation"],
+      });
+      if (req.location !== "granted" && req.coarseLocation !== "granted") {
+        return null;
+      }
+    }
+
+    // Stage 1: try requested accuracy (default high accuracy)
+    try {
+      const pos = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: highAccuracy,
+        timeout: timeoutMs,
+        maximumAge: 60_000,
+      });
+      return {
+        lat: Number(pos.coords.latitude.toFixed(6)),
+        lng: Number(pos.coords.longitude.toFixed(6)),
+        accuracyMeters: pos.coords.accuracy,
+      };
+    } catch {
+      // Stage 2: indoor Android GPS often times out on fine lock; retry with fast coarse/network fix
+      if (highAccuracy) {
+        const coarsePos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: false,
+          timeout: Math.max(8000, timeoutMs),
+          maximumAge: 300_000,
+        });
+        return {
+          lat: Number(coarsePos.coords.latitude.toFixed(6)),
+          lng: Number(coarsePos.coords.longitude.toFixed(6)),
+          accuracyMeters: coarsePos.coords.accuracy,
+        };
+      }
+      return null;
+    }
+  } catch {
+    // Native plugin unavailable (e.g. older APK without @capacitor/geolocation) -> fall through to Web Geolocation
+    return null;
+  }
+}
+
 export async function getLocationPermissionState(): Promise<LocationPermissionState> {
   if (typeof window === "undefined") return "unsupported";
 
-  if (Capacitor.isNativePlatform()) {
+  if (hasNativeGeolocation()) {
     try {
       const perms = await Geolocation.checkPermissions();
       return mapCapacitorPermission(perms.location ?? perms.coarseLocation);
     } catch {
-      return "prompt";
+      // Fall through to browser permissions API
     }
   }
 
@@ -62,46 +165,28 @@ export async function getLocationPermissionState(): Promise<LocationPermissionSt
 export async function requestLocationPermission(): Promise<LocationPermissionState> {
   if (typeof window === "undefined") return "unsupported";
 
-  if (Capacitor.isNativePlatform()) {
+  if (hasNativeGeolocation()) {
     try {
       const perms = await Geolocation.requestPermissions({
         permissions: ["location", "coarseLocation"],
       });
-      return mapCapacitorPermission(perms.location ?? perms.coarseLocation);
+      const mapped = mapCapacitorPermission(
+        perms.location ?? perms.coarseLocation
+      );
+      if (mapped !== "prompt") return mapped;
     } catch {
-      return "prompt";
+      // Fall through to browser geolocation prompt
     }
   }
 
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    return "unsupported";
-  }
-
-  return new Promise((resolve) => {
-    let done = false;
-    const timer = setTimeout(() => {
-      if (!done) {
-        done = true;
-        resolve("prompt");
-      }
-    }, 6500);
-
-    navigator.geolocation.getCurrentPosition(
-      () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve("granted");
-      },
-      (err) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve(err.code === err.PERMISSION_DENIED ? "denied" : "prompt");
-      },
-      { enableHighAccuracy: true, timeout: 6000, maximumAge: 60_000 }
-    );
+  const attempt = await getBrowserPositionOnce({
+    enableHighAccuracy: false,
+    timeout: 8000,
+    maximumAge: 120_000,
   });
+  if (attempt.coords) return "granted";
+  if (attempt.denied) return "denied";
+  return "prompt";
 }
 
 export async function getCurrentCoordinates(options?: {
@@ -109,73 +194,37 @@ export async function getCurrentCoordinates(options?: {
   highAccuracy?: boolean;
 }): Promise<LiveCoordinates | null> {
   if (typeof window === "undefined") return null;
-  const timeoutMs = options?.timeoutMs ?? 6500;
+  const timeoutMs = options?.timeoutMs ?? 6000;
   const highAccuracy = options?.highAccuracy ?? true;
 
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const perms = await Geolocation.checkPermissions();
-      if (perms.location !== "granted" && perms.coarseLocation !== "granted") {
-        const req = await Geolocation.requestPermissions({
-          permissions: ["location", "coarseLocation"],
-        });
-        if (req.location !== "granted" && req.coarseLocation !== "granted") {
-          return null;
-        }
-      }
-
-      const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: highAccuracy,
-        timeout: timeoutMs,
-        maximumAge: 15_000,
-      });
-      return {
-        lat: Number(pos.coords.latitude.toFixed(6)),
-        lng: Number(pos.coords.longitude.toFixed(6)),
-        accuracyMeters: pos.coords.accuracy,
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    return null;
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve(null);
-      }
-    }, timeoutMs + 300);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-          accuracyMeters: pos.coords.accuracy,
-        });
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(null);
-      },
-      {
-        enableHighAccuracy: highAccuracy,
-        timeout: timeoutMs,
-        maximumAge: 15_000,
-      }
+  // 1. Try native Capacitor Geolocation when plugin is compiled into the APK
+  if (hasNativeGeolocation()) {
+    const nativeCoords = await getNativePositionWithFallback(
+      timeoutMs,
+      highAccuracy
     );
+    if (nativeCoords) return nativeCoords;
+  }
+
+  // 2. Always fall back to browser/WebView Geolocation with 2-stage indoor retry
+  const first = await getBrowserPositionOnce({
+    enableHighAccuracy: highAccuracy,
+    timeout: timeoutMs,
+    maximumAge: 60_000,
   });
+  if (first.coords) return first.coords;
+  if (first.denied) return null;
+
+  if (highAccuracy) {
+    const second = await getBrowserPositionOnce({
+      enableHighAccuracy: false,
+      timeout: Math.max(8500, timeoutMs),
+      maximumAge: 300_000,
+    });
+    if (second.coords) return second.coords;
+  }
+
+  return null;
 }
 
 export async function reverseGeocodeClient(

@@ -212,15 +212,15 @@ function FindRidesContent() {
         <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
           <div className="min-w-0 flex-1 space-y-2">
             <LocationAutocomplete
-              placeholder="Pickup (GPS or stop)"
+              placeholder="From (GPS or stop)"
               value={origin}
               onChange={setOrigin}
-              dotColor="orange"
+              dotColor="green"
               allowCurrentLocation
               compact
             />
             <LocationAutocomplete
-              placeholder="Drop-off (Campus or hub)"
+              placeholder="To (Campus or hub)"
               value={dest}
               onChange={setDest}
               dotColor="ink"
@@ -245,7 +245,7 @@ function FindRidesContent() {
             className="btn-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
-            {loading ? "Matching…" : "Match Rides"}
+            {loading ? "Searching…" : "Search Rides"}
           </button>
 
           {womenOnlyEligible && (
@@ -349,7 +349,7 @@ function FindRidesContent() {
       <div className="flex items-center justify-between px-0.5">
         <h1 className="text-sm font-extrabold tracking-tight text-[var(--text-ink)]">
           {loading
-            ? "Finding student rides…"
+            ? "Loading rides…"
             : `${matches.length} ride${matches.length === 1 ? "" : "s"} available`}
         </h1>
         <Link
@@ -357,7 +357,7 @@ function FindRidesContent() {
           className="inline-flex min-h-[36px] items-center gap-1 text-xs font-bold text-[var(--accent-signal)]"
         >
           <PlusCircle className="h-3.5 w-3.5" />
-          Offer seats
+          Offer Ride
         </Link>
       </div>
 
