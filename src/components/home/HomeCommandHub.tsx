@@ -2,34 +2,35 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowUpDown,
-  Car,
   ChevronRight,
   Clock,
-  Compass,
-  MapPin,
+  LocateFixed,
   PlusCircle,
   Search,
+  ShieldCheck,
   X,
 } from "lucide-react";
-import { RideMap } from "@/components/map/RideMap";
 import {
   LocationAutocomplete,
   type SelectedLocation,
 } from "@/components/map/LocationAutocomplete";
+import { RideMap } from "@/components/map/RideMap";
+import { BottomSheet, type SheetDetent } from "@/components/ui/BottomSheet";
+import { hapticImpact } from "@/lib/hapticsClient";
+import { getCurrentLocationWithLabel } from "@/lib/locationClient";
 import { BENGALURU_CENTER, CAMPUS_PRESETS } from "@/lib/presets";
-
-interface HomeMeUser {
-  id: string;
-  fullName: string;
-  username?: string | null;
-}
+import { useCurrentUser } from "@/lib/useCurrentUser";
 
 const SAVED_CAMPUS_STOPS = [
   { id: "rvce", title: "RVCE Campus", sub: "Mysore Road · Major hub" },
-  { id: "indiranagar", title: "Indiranagar Metro", sub: "100 Ft Rd · Purple Line" },
+  {
+    id: "indiranagar",
+    title: "Indiranagar Metro",
+    sub: "100 Ft Rd · Purple Line",
+  },
   { id: "pesu", title: "PES University", sub: "Outer Ring Rd · Banashankari" },
 ] as const;
 
@@ -54,298 +55,288 @@ function buildFindUrl(
 
 export function HomeCommandHub() {
   const router = useRouter();
-  const [me, setMe] = useState<HomeMeUser | null>(null);
+  const { user } = useCurrentUser();
+  const [detent, setDetent] = useState<SheetDetent>("collapsed");
   const [searchSheetOpen, setSearchSheetOpen] = useState(false);
   const [origin, setOrigin] = useState<SelectedLocation | null>(null);
   const [dest, setDest] = useState<SelectedLocation | null>(null);
-  const [swappedCount, setSwappedCount] = useState(0);
+  const [locatingQuickGps, setLocatingQuickGps] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadMe(): Promise<void> {
-      try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
-        if (!cancelled && res.ok) {
-          const data = (await res.json()) as { user: HomeMeUser | null };
-          setMe(data.user ?? null);
-        }
-      } catch {
-        // Ignore
-      }
-    }
-    void loadMe();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const bottomPaddingPx = detent === "collapsed" ? 275 : 440;
 
   function handleSwap(): void {
+    void hapticImpact("light");
     const prev = origin;
     setOrigin(dest);
     setDest(prev);
-    setSwappedCount((c) => c + 1);
   }
 
   function handleSearch(e: FormEvent): void {
     e.preventDefault();
+    void hapticImpact("medium");
     setSearchSheetOpen(false);
     router.push(buildFindUrl(origin, dest));
   }
 
+  async function handleQuickGpsPickup(): Promise<void> {
+    if (locatingQuickGps) return;
+    setLocatingQuickGps(true);
+    void hapticImpact("light");
+    try {
+      const resolved = await getCurrentLocationWithLabel({ timeoutMs: 6500 });
+      if (resolved) {
+        setOrigin({
+          label: resolved.label,
+          lat: resolved.lat,
+          lng: resolved.lng,
+        });
+      }
+      setSearchSheetOpen(true);
+    } finally {
+      setLocatingQuickGps(false);
+    }
+  }
+
   return (
-    <div className="relative flex flex-col min-h-[calc(100dvh-5rem)]">
-      {/* LAYER 0: Full-Bleed Map Canvas (52% of screen, exact Uber/Rapido Home ratio) */}
-      <div className="relative w-full">
-        <RideMap
-          origin={
-            origin ?? {
-              lat: BENGALURU_CENTER.lat,
-              lng: BENGALURU_CENTER.lng,
-              label: "Bengaluru Campus Corridor",
-            }
+    <div className="relative h-[100dvh] w-full overflow-hidden">
+      {/* LAYER 0: Full-Bleed MapLibre GL Vector Map */}
+      <RideMap
+        origin={
+          origin ?? {
+            lat: BENGALURU_CENTER.lat,
+            lng: BENGALURU_CENTER.lng,
+            label: "Bengaluru Campus Corridor",
           }
-          dest={dest}
-          frameClassName="border-b border-[var(--border-subtle)]"
-          heightClassName="h-[48dvh] min-h-[290px]"
-        />
-      </div>
+        }
+        dest={dest}
+        onGpsLocate={(loc) =>
+          setOrigin({ label: loc.label, lat: loc.lat, lng: loc.lng })
+        }
+        bottomPaddingPx={bottomPaddingPx}
+        topPaddingPx={68}
+        frameClassName=""
+        heightClassName="h-full"
+      />
 
-      {/* LAYER 2: Uber/Rapido Thumb-Zone Bottom Sheet */}
-      <div className="relative z-20 -mt-6 flex-1 rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-6 space-y-4 shadow-[0_-10px_28px_-14px_rgba(20,21,23,0.18)]">
-        {/* Centered Grabber Handle */}
-        <div className="flex justify-center">
-          <span className="h-1 w-9 rounded-full bg-[var(--border-subtle)]" />
-        </div>
-
-        {/* Crisp Identity Strip (Tester clarity: who is signed in) */}
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          {me ? (
-            <p className="text-xs font-semibold text-[var(--text-muted)]">
-              Hi,{" "}
-              <strong className="text-[var(--text-ink)]">
-                {me.fullName.split(" ")[0]}
-              </strong>
-              {me.username ? ` (@${me.username})` : ""}
-            </p>
-          ) : (
-            <Link
-              href="/login"
-              className="text-xs font-bold text-[var(--accent-signal)]"
+      {/* LAYER 1: 2-Detent Draggable Uber/Rapido Thumb-Zone Sheet */}
+      <BottomSheet
+        detent={detent}
+        onDetentChange={setDetent}
+        collapsedHeightPx={210}
+        expandedHeightVh={68}
+        bottomOffsetPx={64}
+        header={
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            {user ? (
+              <p className="truncate text-xs font-semibold text-[var(--text-muted)]">
+                Hi,{" "}
+                <strong className="text-[var(--text-ink)]">
+                  {user.fullName.split(" ")[0]}
+                </strong>
+                {user.username ? ` · @${user.username}` : ""}
+              </p>
+            ) : (
+              <Link
+                href="/login"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="text-xs font-bold text-[var(--accent-signal)]"
+              >
+                Sign in with college account →
+              </Link>
+            )}
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--verified-green)]/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--verified-green)]">
+              <ShieldCheck className="h-3 w-3" />
+              Fuel Split
+            </span>
+          </div>
+        }
+      >
+        <div className="space-y-4 pt-1">
+          {/* Signature "Where to?" Pill Search Trigger + Quick Offer Pill */}
+          <div className="flex h-[54px] items-center justify-between gap-2 rounded-full bg-[var(--bg-subtle)] pl-4 pr-2">
+            <button
+              type="button"
+              onClick={() => {
+                void hapticImpact("light");
+                setSearchSheetOpen(true);
+              }}
+              className="btn-press flex min-w-0 flex-1 items-center gap-3 text-left"
             >
-              Tap to sign in as student or tester →
-            </Link>
-          )}
-          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--verified-green)]">
-            Zero Surge
-          </span>
-        </div>
+              <Search className="h-5 w-5 shrink-0 stroke-[2.4] text-[var(--text-ink)]" />
+              <span className="truncate text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+                {dest ? dest.label.split(",")[0] : "Where to?"}
+              </span>
+            </button>
 
-        {/* Signature Uber "Where to?" Pill Search Trigger in Thumb Zone */}
-        <div className="flex h-[54px] items-center justify-between gap-2 rounded-full bg-[var(--bg-subtle)] pl-4 pr-2">
+            <Link
+              href="/offer"
+              onClick={() => void hapticImpact("light")}
+              className="btn-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] shadow-2xs"
+            >
+              <PlusCircle className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
+              Offer
+            </Link>
+          </div>
+
+          {/* 1-Tap Live GPS Pickup Row */}
           <button
             type="button"
-            onClick={() => setSearchSheetOpen(true)}
-            className="btn-press flex flex-1 min-w-0 items-center gap-3 text-left"
+            onClick={() => void handleQuickGpsPickup()}
+            className="btn-press flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left"
           >
-            <Search className="h-5 w-5 shrink-0 text-[var(--text-ink)] stroke-[2.4]" />
-            <span className="text-base font-extrabold tracking-tight text-[var(--text-ink)] truncate">
-              Where to?
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]">
+                <LocateFixed className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-extrabold text-[var(--text-ink)]">
+                  {locatingQuickGps
+                    ? "Detecting your live GPS location…"
+                    : origin
+                    ? `Pickup: ${origin.label.split(",")[0]}`
+                    : "Use my current location"}
+                </span>
+                <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                  {origin
+                    ? "Tap to change pickup or destination"
+                    : "Fastest way to match nearby student drivers"}
+                </span>
+              </span>
             </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
           </button>
 
-          <Link
-            href="/offer"
-            className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] shadow-2xs"
-          >
-            <PlusCircle className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-            Offer
-          </Link>
-        </div>
-
-        {/* Minimal 2-Tile Mode Strip (Uber/Rapido Service Cards) */}
-        <div className="grid grid-cols-2 gap-3">
-          <Link
-            href="/find"
-            className="btn-press flex items-center gap-3 rounded-2xl bg-[var(--bg-subtle)]/75 p-3.5"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--accent-signal)] shadow-2xs">
-              <Compass className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold text-[var(--text-ink)]">
-                Catch Ride
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                Split fuel cost
-              </p>
+          {/* Saved Campus & Metro Quick Stops (revealed cleanly when expanded) */}
+          <div className={`space-y-1 pt-4 transition-opacity duration-200 ${detent === "expanded" ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Campus &amp; Metro Hubs
+            </p>
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {SAVED_CAMPUS_STOPS.map((stop) => {
+                const preset = CAMPUS_PRESETS.find((p) => p.id === stop.id);
+                return (
+                  <button
+                    key={stop.id}
+                    type="button"
+                    onClick={() => {
+                      if (!preset) return;
+                      void hapticImpact("light");
+                      const selected: SelectedLocation = {
+                        label: preset.label,
+                        lat: preset.lat,
+                        lng: preset.lng,
+                      };
+                      setDest(selected);
+                      router.push(buildFindUrl(origin, selected));
+                    }}
+                    className="btn-press flex min-h-[54px] w-full items-center justify-between gap-3 py-2.5 text-left"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]">
+                        <Clock className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-[var(--text-ink)]">
+                          {stop.title}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--text-muted)]">
+                          {stop.sub}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  </button>
+                );
+              })}
             </div>
-          </Link>
-
-          <Link
-            href="/offer"
-            className="btn-press flex items-center gap-3 rounded-2xl bg-[var(--bg-subtle)]/75 p-3.5"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs">
-              <Car className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold text-[var(--text-ink)]">
-                Offer Seats
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                Share drive
-              </p>
-            </div>
-          </Link>
+          </div>
         </div>
+      </BottomSheet>
 
-        {/* Clean Saved / Frequent Stops List (Zero nested boxes) */}
-        <div className="divide-y divide-[var(--border-subtle)] pt-1">
-          {SAVED_CAMPUS_STOPS.map((stop) => {
-            const preset = CAMPUS_PRESETS.find((p) => p.id === stop.id);
-            const href = preset
-              ? buildFindUrl(null, {
-                  label: preset.label,
-                  lat: preset.lat,
-                  lng: preset.lng,
-                })
-              : "/find";
-            return (
-              <Link
-                key={stop.id}
-                href={href}
-                className="btn-press flex min-h-[54px] items-center justify-between gap-3 py-2.5"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]">
-                    <Clock className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text-ink)] truncate">
-                      {stop.title}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate">
-                      {stop.sub}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* EXPANDED "WHERE TO?" DESTINATION SHEET (Uber Phase 2 Pattern) */}
+      {/* Full-Height Route Picker Modal when "Where to?" is tapped */}
       {searchSheetOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Plan your campus ride"
-          className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[var(--bg-canvas)] pt-safe"
         >
-          <button
-            type="button"
-            aria-label="Close destination search"
-            onClick={() => setSearchSheetOpen(false)}
-            className="flex-1 w-full cursor-default"
-          />
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+            <h2 className="text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+              Plan your ride
+            </h2>
+            <button
+              type="button"
+              onClick={() => setSearchSheetOpen(false)}
+              aria-label="Close route search"
+              className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
           <form
             onSubmit={handleSearch}
-            className="sheet-enter rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-4 min-h-[72dvh] flex flex-col justify-between"
+            className="flex flex-1 flex-col justify-between p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
           >
-            <div className="space-y-4">
-              <div className="flex justify-center">
-                <span className="h-1 w-9 rounded-full bg-[var(--border-subtle)]" />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-extrabold tracking-tight">
-                  Plan your ride
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setSearchSheetOpen(false)}
-                  aria-label="Close"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Connected Timeline Inputs */}
-              <div className="relative pr-11 space-y-2.5">
-                <div className="relative focus-within:z-30">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <div className="min-w-0 flex-1 space-y-2.5">
                   <LocationAutocomplete
-                    placeholder="Pickup stop (or leave blank for all)"
+                    placeholder="Pickup (GPS or Bengaluru stop)"
                     value={origin}
                     onChange={setOrigin}
-                    compact
                     dotColor="orange"
+                    allowCurrentLocation
+                    compact
                   />
-                </div>
-                <div className="relative focus-within:z-30">
                   <LocationAutocomplete
-                    placeholder="Where to? (Campus or area)"
+                    placeholder="Where to? (Campus, Metro, Hub)"
                     value={dest}
                     onChange={setDest}
-                    compact
                     dotColor="ink"
+                    compact
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleSwap}
                   aria-label="Swap pickup and destination"
-                  className="btn-press absolute right-0 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                  className="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
                 >
-                  <ArrowUpDown
-                    className="h-4 w-4 transition-transform duration-300 ease-out"
-                    style={{ transform: `rotate(${swappedCount * 180}deg)` }}
-                  />
+                  <ArrowUpDown className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* One-Tap Campus Stops */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Quick Campus Picks
-                </p>
-                <div className="divide-y divide-[var(--border-subtle)]">
-                  {CAMPUS_PRESETS.slice(0, 5).map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() =>
-                        setDest({
-                          label: preset.label,
-                          lat: preset.lat,
-                          lng: preset.lng,
-                        })
-                      }
-                      className="btn-press flex w-full min-h-[46px] items-center gap-3 py-2 text-left"
-                    >
-                      <MapPin className="h-4 w-4 shrink-0 text-[var(--accent-signal)]" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[var(--text-ink)] truncate">
-                          {preset.shortLabel}
-                        </p>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate">
-                          {preset.label}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {CAMPUS_PRESETS.slice(0, 5).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      void hapticImpact("light");
+                      const loc: SelectedLocation = {
+                        label: preset.label,
+                        lat: preset.lat,
+                        lng: preset.lng,
+                      };
+                      if (!dest) setDest(loc);
+                      else setOrigin(loc);
+                    }}
+                    className="btn-press min-h-[38px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-ink)]"
+                  >
+                    {preset.shortLabel}
+                  </button>
+                ))}
               </div>
             </div>
 
             <button
               type="submit"
-              className="btn-press flex w-full min-h-[50px] items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white shadow-sm"
+              className="btn-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white shadow-[0_10px_24px_-8px_rgba(255,90,38,0.5)] active:bg-[var(--accent-signal-hover)]"
             >
               <Search className="h-4 w-4" />
-              Find Matching Rides
+              Find Matching Student Rides
             </button>
           </form>
         </div>

@@ -1,0 +1,114 @@
+export interface ReverseGeocodeResult {
+  label: string;
+  lat: number;
+  lng: number;
+  source: "nominatim" | "fallback";
+}
+
+interface NominatimReverseAddress {
+  road?: string;
+  neighbourhood?: string;
+  suburb?: string;
+  village?: string;
+  town?: string;
+  city_district?: string;
+  city?: string;
+}
+
+interface NominatimReverseResponse {
+  display_name?: string;
+  name?: string;
+  address?: NominatimReverseAddress;
+}
+
+export function formatReverseFallbackPin(lat: number, lng: number): string {
+  const latDir = lat >= 0 ? "N" : "S";
+  const lngDir = lng >= 0 ? "E" : "W";
+  return `Current Pin (${Math.abs(lat).toFixed(3)}°${latDir}, ${Math.abs(lng).toFixed(3)}°${lngDir})`;
+}
+
+export function formatConciseReverseLabel(
+  data: NominatimReverseResponse
+): string | null {
+  const addr = data.address;
+  if (addr) {
+    const primary =
+      data.name ||
+      addr.neighbourhood ||
+      addr.suburb ||
+      addr.village ||
+      addr.road;
+    const secondary =
+      addr.road && addr.road !== primary
+        ? addr.road
+        : addr.suburb && addr.suburb !== primary
+        ? addr.suburb
+        : addr.city_district || addr.city;
+
+    if (primary && secondary) {
+      return `${primary}, ${secondary}`;
+    }
+    if (primary) {
+      return primary;
+    }
+  }
+  if (
+    typeof data.display_name === "string" &&
+    data.display_name.trim().length > 0
+  ) {
+    return data.display_name
+      .split(",")
+      .slice(0, 2)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(", ");
+  }
+  return null;
+}
+
+export async function reverseGeocodeCoords(
+  lat: number,
+  lng: number
+): Promise<ReverseGeocodeResult> {
+  const fallbackLabel = formatReverseFallbackPin(lat, lng);
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      String(lat)
+    )}&lon=${encodeURIComponent(String(lng))}&zoom=16&addressdetails=1`;
+
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "RideMate-StudentCarpool/1.0",
+      },
+      cache: "no-store",
+    });
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = (await res.json()) as NominatimReverseResponse;
+      const concise = formatConciseReverseLabel(data);
+      if (concise) {
+        return {
+          label: concise,
+          lat,
+          lng,
+          source: "nominatim",
+        };
+      }
+    }
+  } catch {
+    // Rate-limit (429), timeout (4s), or network error -> coordinate fallback
+  }
+
+  return {
+    label: fallbackLabel,
+    lat,
+    lng,
+    source: "fallback",
+  };
+}

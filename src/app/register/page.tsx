@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, ShieldCheck, UserPlus } from "lucide-react";
+import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -71,6 +72,7 @@ export default function RegisterPage() {
         setError(data.error ?? "Invalid verification code");
         return;
       }
+      invalidateCurrentUserCache();
       router.push("/profile");
       router.refresh();
     } catch {

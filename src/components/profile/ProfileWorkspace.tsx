@@ -1,0 +1,518 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import {
+  BadgeCheck,
+  Car,
+  Clock,
+  ImagePlus,
+  LogOut,
+  Moon,
+  Save,
+  ShieldAlert,
+  Star,
+  Sun,
+  User,
+} from "lucide-react";
+import { EmergencyContactsSection } from "@/components/profile/EmergencyContactsSection";
+import type {
+  ProfileUser,
+  ReverseTrustedItem,
+  TrustedContactItem,
+} from "@/components/profile/types";
+import { getInitials } from "@/lib/format";
+import { hapticImpact, hapticNotify } from "@/lib/hapticsClient";
+import {
+  getLocationPermissionState,
+  getNotificationPermissionState,
+  type PermissionStatusValue,
+} from "@/lib/notificationsClient";
+import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
+
+export function ProfileWorkspace() {
+  const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [tab, setTab] = useState<"ACCOUNT" | "SAFETY" | "VEHICLE">("ACCOUNT");
+  const [user, setUser] = useState<ProfileUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [collegeIdNumber, setCollegeIdNumber] = useState("");
+  const [phone, setPhone] = useState("");
+  const [showPhonePrivacy, setShowPhonePrivacy] = useState(false);
+  const [vehicleType, setVehicleType] = useState<
+    "TWO_WHEELER" | "CAR" | "NONE"
+  >("NONE");
+  const [vehicleModel, setVehicleModel] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [emergencyContactName, setEmergencyContactName] = useState("");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+
+  const [trustedContacts, setTrustedContacts] = useState<TrustedContactItem[]>(
+    []
+  );
+  const [trustedBy, setTrustedBy] = useState<ReverseTrustedItem[]>([]);
+  const [locPerm, setLocPerm] = useState<PermissionStatusValue>("prompt");
+  const [notifPerm, setNotifPerm] = useState<PermissionStatusValue>("prompt");
+
+  const [pendingIdUpload, setPendingIdUpload] = useState<string | null>(null);
+  const [selectedFileMeta, setSelectedFileMeta] = useState<{
+    name: string;
+    sizeKb: number;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load(): Promise<void> {
+      try {
+        const [res, contactsRes, locState, notifState] = await Promise.all([
+          fetch("/api/profile", { cache: "no-store" }),
+          fetch("/api/contacts", { cache: "no-store" }),
+          getLocationPermissionState(),
+          getNotificationPermissionState(),
+        ]);
+        if (cancelled) return;
+        if (
+          typeof window !== "undefined" &&
+          window.location.hash === "#sos-circle"
+        ) {
+          setTab("SAFETY");
+        }
+        setLocPerm(locState);
+        setNotifPerm(notifState);
+
+        if (!res.ok) {
+          setError("Sign in to manage your campus profile.");
+          return;
+        }
+        const data = (await res.json()) as { user: ProfileUser };
+        const u = data.user;
+        setUser(u);
+        setFullName(u.fullName);
+        setUsername(u.username ?? "");
+        setCollegeIdNumber(u.collegeIdNumber ?? "");
+        setPhone(u.phone ?? "");
+        setShowPhonePrivacy(u.showPhonePrivacy);
+        setVehicleType(u.vehicleType);
+        setVehicleModel(u.vehicleModel ?? "");
+        setVehiclePlate(u.vehiclePlate ?? "");
+        setEmergencyContactName(u.emergencyContactName ?? "");
+        setEmergencyContactPhone(u.emergencyContactPhone ?? "");
+
+        if (contactsRes.ok) {
+          const cData = (await contactsRes.json()) as {
+            contacts?: TrustedContactItem[];
+            trustedBy?: ReverseTrustedItem[];
+          };
+          setTrustedContacts(cData.contacts ?? []);
+          setTrustedBy(cData.trustedBy ?? []);
+        }
+      } catch {
+        if (!cancelled) setError("Could not load profile.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function handleIdFileChange(e: ChangeEvent<HTMLInputElement>): void {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setError("Choose a PNG, JPEG, or WebP photo of your College ID.");
+      return;
+    }
+    if (file.size > 500 * 1024) {
+      setError("ID image must be 500 KB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPendingIdUpload(reader.result);
+        setSelectedFileMeta({
+          name: file.name,
+          sizeKb: Math.max(1, Math.round(file.size / 1024)),
+        });
+        setError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSave(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    setSaving(true);
+    setMessage(null);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName,
+          ...(username.trim() ? { username: username.trim() } : {}),
+          collegeIdNumber: collegeIdNumber || null,
+          phone: phone || null,
+          showPhonePrivacy,
+          vehicleType,
+          vehicleModel: vehicleModel || null,
+          vehiclePlate: vehiclePlate || null,
+          emergencyContactName: emergencyContactName || null,
+          emergencyContactPhone: emergencyContactPhone || null,
+          ...(pendingIdUpload ? { idCardUrl: pendingIdUpload } : {}),
+        }),
+      });
+      const data = (await res.json()) as { user?: ProfileUser; error?: string };
+      if (!res.ok || !data.user) {
+        setError(data.error ?? "Failed to update profile.");
+        void hapticNotify("error");
+        return;
+      }
+      setUser(data.user);
+      setPendingIdUpload(null);
+      setSelectedFileMeta(null);
+      invalidateCurrentUserCache();
+      void hapticNotify("success");
+      setMessage(
+        pendingIdUpload
+          ? "Saved & submitted College ID for verification."
+          : "Profile updated."
+      );
+    } catch {
+      setError("Network error while saving profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
+    void hapticImpact("light");
+    await fetch("/api/auth/logout", { method: "POST" });
+    invalidateCurrentUserCache();
+    router.push("/");
+    router.refresh();
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <div className="h-24 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+        <div className="h-56 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center space-y-3">
+        <p className="text-sm font-bold text-[var(--text-ink)]">
+          {error ?? "Not signed in."}
+        </p>
+        <Link
+          href="/login?next=/profile"
+          className="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--accent-signal)] px-5 text-xs font-bold text-white"
+        >
+          Sign in to continue
+        </Link>
+      </div>
+    );
+  }
+
+  const previewImage = pendingIdUpload ?? user.idCardUrl;
+
+  return (
+    <div className="space-y-4">
+      {/* Compact Digital Campus Pass Header */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--text-ink)] text-base font-extrabold text-[var(--bg-surface)]">
+            {getInitials(user.fullName)}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+                {user.fullName}
+              </h1>
+              {user.idVerificationStatus === "APPROVED" && (
+                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--verified-green)]" />
+              )}
+              {user.idVerificationStatus === "PENDING" && (
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              )}
+            </div>
+            <p className="flex items-center gap-1.5 truncate text-xs text-[var(--text-muted)]">
+              <span className="font-mono">@{user.username ?? "student"}</span>
+              <span>·</span>
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              <span>
+                {user.totalRatings > 0 ? user.avgRating.toFixed(1) : "New"}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
+            aria-label="Toggle theme"
+            className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+          >
+            {resolvedTheme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            aria-label="Sign out"
+            className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-rose-500"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Segmented Tabs */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1">
+        {(
+          [
+            { id: "ACCOUNT", label: "Identity", icon: User },
+            { id: "SAFETY", label: "SOS Circle", icon: ShieldAlert },
+            { id: "VEHICLE", label: "Vehicle", icon: Car },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                void hapticImpact("light");
+                setTab(item.id);
+              }}
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+                active
+                  ? "bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
+                  : "text-[var(--text-muted)]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {message && (
+        <div className="rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-2.5 text-xs font-semibold text-[var(--verified-green)]">
+          {message}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-4">
+        {tab === "ACCOUNT" && (
+          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[var(--text-ink)]">
+                Full name
+              </label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[var(--text-ink)]">
+                Peer @username (for SOS alerts)
+              </label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. aarav_rvce"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[var(--text-ink)]">
+                College ID / USN
+              </label>
+              <input
+                type="text"
+                value={collegeIdNumber}
+                onChange={(e) => setCollegeIdNumber(e.target.value)}
+                placeholder="e.g. 1RV23CS042"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[var(--text-ink)]">
+                Phone number
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98xxxxxxxx"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+              />
+              <label className="flex min-h-[40px] cursor-pointer items-center justify-between pt-1 text-xs text-[var(--text-muted)]">
+                <span>Share phone with accepted co-riders</span>
+                <input
+                  type="checkbox"
+                  checked={showPhonePrivacy}
+                  onChange={(e) => setShowPhonePrivacy(e.target.checked)}
+                  className="h-5 w-5 accent-[var(--accent-signal)]"
+                />
+              </label>
+            </div>
+
+            {/* EROFS-safe Base64 College ID Verification Upload */}
+            <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[var(--text-ink)]">
+                  College ID Card
+                </span>
+                <span className="font-mono text-[11px] font-bold uppercase text-[var(--text-muted)]">
+                  {user.idVerificationStatus}
+                </span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleIdFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="btn-press flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-ink)]"
+              >
+                <ImagePlus className="h-4 w-4 text-[var(--accent-signal)]" />
+                {selectedFileMeta
+                  ? `${selectedFileMeta.name} (${selectedFileMeta.sizeKb} KB)`
+                  : "Upload College ID Photo (≤ 500 KB)"}
+              </button>
+              {previewImage && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewImage}
+                  alt="Uploaded College ID preview"
+                  className="h-32 w-full rounded-xl border border-[var(--border-subtle)] object-cover"
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "SAFETY" && (
+          <EmergencyContactsSection
+            trustedContacts={trustedContacts}
+            trustedBy={trustedBy}
+            onContactsChange={setTrustedContacts}
+            locPerm={locPerm}
+            notifPerm={notifPerm}
+            emergencyContactName={emergencyContactName}
+            emergencyContactPhone={emergencyContactPhone}
+            onEmergencyNameChange={setEmergencyContactName}
+            onEmergencyPhoneChange={setEmergencyContactPhone}
+          />
+        )}
+
+        {tab === "VEHICLE" && (
+          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "NONE", label: "Rider only" },
+                  { id: "TWO_WHEELER", label: "2-Wheeler" },
+                  { id: "CAR", label: "Car" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setVehicleType(opt.id)}
+                  className={`min-h-[44px] rounded-xl text-xs font-bold ${
+                    vehicleType === opt.id
+                      ? "bg-[var(--text-ink)] text-[var(--bg-surface)]"
+                      : "bg-[var(--bg-canvas)] text-[var(--text-ink)]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {vehicleType !== "NONE" && (
+              <>
+                <input
+                  type="text"
+                  value={vehicleModel}
+                  onChange={(e) => setVehicleModel(e.target.value)}
+                  placeholder="Model (e.g., Honda Activa 6G / Swift)"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+                />
+                <input
+                  type="text"
+                  value={vehiclePlate}
+                  onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
+                  placeholder="Plate (e.g., KA-05-MN-4821)"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+                />
+              </>
+            )}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-60"
+        >
+          <Save className="h-4 w-4" />
+          {saving ? "Saving…" : "Save Changes"}
+        </button>
+      </form>
+    </div>
+  );
+}

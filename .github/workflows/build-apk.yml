@@ -36,6 +36,17 @@ jobs:
           npm install --ignore-scripts
           npx cap sync android
 
+      - name: Provision google-services.json if configured
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+            echo "Provisioned android/app/google-services.json from secret."
+          else
+            echo "GOOGLE_SERVICES_JSON_BASE64 not set; building APK with graceful FCM fallback."
+          fi
+
       - name: Build Debug APK
         working-directory: android
         run: |

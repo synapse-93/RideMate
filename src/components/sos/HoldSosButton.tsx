@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Plus, Radio, ShieldAlert, X } from "lucide-react";
+import { hapticNotify } from "@/lib/hapticsClient";
+import { getCurrentCoordinates } from "@/lib/locationClient";
 
 interface SosDeliveryItem {
   id: string;
@@ -42,44 +44,15 @@ const HOLD_DURATION_MS = 2000;
 const CIRCLE_RADIUS = 20;
 const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
 
-function getBrowserCoordinates(
+async function getSafeSosCoordinates(
   fallbackLat: number,
   fallbackLng: number
 ): Promise<{ lat: number; lng: number; accuracyMeters?: number }> {
-  return new Promise((resolve) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve({ lat: fallbackLat, lng: fallbackLng });
-      return;
-    }
-
-    let settled = false;
-    const timeoutId = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve({ lat: fallbackLat, lng: fallbackLng });
-      }
-    }, 3000);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        resolve({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracyMeters: pos.coords.accuracy,
-        });
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        resolve({ lat: fallbackLat, lng: fallbackLng });
-      },
-      { enableHighAccuracy: true, timeout: 2800, maximumAge: 10_000 }
-    );
+  const live = await getCurrentCoordinates({
+    timeoutMs: 3000,
+    highAccuracy: true,
   });
+  return live ?? { lat: fallbackLat, lng: fallbackLng };
 }
 
 export function HoldSosButton({
@@ -218,19 +191,10 @@ export function HoldSosButton({
     setSending(true);
     setError(null);
     setWarningNote(null);
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.vibrate === "function"
-    ) {
-      try {
-        navigator.vibrate([120, 60, 220]);
-      } catch {
-        // Ignore
-      }
-    }
+    void hapticNotify("error");
 
     try {
-      const coords = await getBrowserCoordinates(fallbackLat, fallbackLng);
+      const coords = await getSafeSosCoordinates(fallbackLat, fallbackLng);
       const res = await fetch("/api/sos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

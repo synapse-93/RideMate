@@ -2,6 +2,11 @@
 
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { PushNotifications } from "@capacitor/push-notifications";
+import {
+  getLocationPermissionState,
+  requestLocationPermission,
+} from "@/lib/locationClient";
 
 export type PermissionStatusValue =
   | "granted"
@@ -9,9 +14,12 @@ export type PermissionStatusValue =
   | "prompt"
   | "unsupported";
 
+export { getLocationPermissionState, requestLocationPermission };
+
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null;
 let nativeChannelReady = false;
+let nativePushListenersBound = false;
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -37,7 +45,7 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
   return swRegistrationPromise;
 }
 
-async function ensureNativeAndroidCallChannel(): Promise<void> {
+async function ensureNativeAndroidChannels(): Promise<void> {
   if (nativeChannelReady || !Capacitor.isNativePlatform()) return;
   try {
     await LocalNotifications.createChannel({
@@ -49,6 +57,14 @@ async function ensureNativeAndroidCallChannel(): Promise<void> {
       vibration: true,
       lights: true,
       lightColor: "#FF5A26",
+    });
+    await LocalNotifications.createChannel({
+      id: "ridemate_general",
+      name: "RideMate Trips & Messages",
+      description: "Seat requests, ride approvals, and trip chat messages",
+      importance: 4,
+      visibility: 1,
+      vibration: true,
     });
     await LocalNotifications.registerActionTypes({
       types: [
@@ -67,13 +83,104 @@ async function ensureNativeAndroidCallChannel(): Promise<void> {
   }
 }
 
+async function saveAndroidFcmToken(token: string): Promise<void> {
+  if (!token || token.trim().length < 20) return;
+  try {
+    await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        platform: "ANDROID",
+        token: token.trim(),
+      }),
+    });
+  } catch {
+    // Retry on next app resume
+  }
+}
+
+export async function registerNativePushToken(): Promise<boolean> {
+  if (typeof window === "undefined" || !Capacitor.isNativePlatform()) {
+    return false;
+  }
+
+  try {
+    await ensureNativeAndroidChannels();
+
+    const perms = await PushNotifications.checkPermissions();
+    if (perms.receive !== "granted") {
+      return false;
+    }
+
+    if (!nativePushListenersBound) {
+      nativePushListenersBound = true;
+
+      await PushNotifications.addListener("registration", (token) => {
+        void saveAndroidFcmToken(token.value);
+      });
+
+      await PushNotifications.addListener("registrationError", () => {
+        // Expected when google-services.json is not yet provisioned in local dev APK
+      });
+
+      await PushNotifications.addListener(
+        "pushNotificationReceived",
+        (notification) => {
+          const data = notification.data as
+            | Record<string, string | undefined>
+            | undefined;
+          window.dispatchEvent(
+            new CustomEvent("ridemate:push-received", { detail: data ?? {} })
+          );
+        }
+      );
+
+      await PushNotifications.addListener(
+        "pushNotificationActionPerformed",
+        (action) => {
+          const data = action.notification.data as
+            | Record<string, string | undefined>
+            | undefined;
+          window.dispatchEvent(
+            new CustomEvent("ridemate:push-received", { detail: data ?? {} })
+          );
+          if (data?.url && typeof window !== "undefined") {
+            if (window.location.pathname !== data.url) {
+              window.location.assign(data.url);
+            }
+          }
+        }
+      );
+    }
+
+    await PushNotifications.register();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getNotificationPermissionState(): Promise<PermissionStatusValue> {
   if (typeof window === "undefined") return "unsupported";
   if (Capacitor.isNativePlatform()) {
     try {
-      const status = await LocalNotifications.checkPermissions();
-      if (status.display === "granted") return "granted";
-      if (status.display === "denied") return "denied";
+      const [pushStatus, localStatus] = await Promise.all([
+        PushNotifications.checkPermissions().catch(() => ({
+          receive: "prompt" as const,
+        })),
+        LocalNotifications.checkPermissions().catch(() => ({
+          display: "prompt" as const,
+        })),
+      ]);
+      if (
+        pushStatus.receive === "granted" ||
+        localStatus.display === "granted"
+      ) {
+        return "granted";
+      }
+      if (pushStatus.receive === "denied" && localStatus.display === "denied") {
+        return "denied";
+      }
       return "prompt";
     } catch {
       return "prompt";
@@ -128,6 +235,7 @@ export async function subscribeToWebPush(): Promise<boolean> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        platform: "WEB",
         endpoint: subJson.endpoint,
         keys: {
           p256dh: subJson.keys.p256dh,
@@ -141,14 +249,34 @@ export async function subscribeToWebPush(): Promise<boolean> {
   }
 }
 
+export async function registerDevicePush(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (Capacitor.isNativePlatform()) {
+    return registerNativePushToken();
+  }
+  return subscribeToWebPush();
+}
+
 export async function requestNotificationPermission(): Promise<PermissionStatusValue> {
   if (typeof window === "undefined") return "unsupported";
   if (Capacitor.isNativePlatform()) {
     try {
-      const res = await LocalNotifications.requestPermissions();
-      await ensureNativeAndroidCallChannel();
-      if (res.display === "granted") return "granted";
-      if (res.display === "denied") return "denied";
+      const [pushRes, localRes] = await Promise.all([
+        PushNotifications.requestPermissions().catch(() => ({
+          receive: "prompt" as const,
+        })),
+        LocalNotifications.requestPermissions().catch(() => ({
+          display: "prompt" as const,
+        })),
+      ]);
+      await ensureNativeAndroidChannels();
+      if (pushRes.receive === "granted" || localRes.display === "granted") {
+        void registerNativePushToken();
+        return "granted";
+      }
+      if (pushRes.receive === "denied" && localRes.display === "denied") {
+        return "denied";
+      }
       return "prompt";
     } catch {
       return "prompt";
@@ -172,56 +300,6 @@ export async function requestNotificationPermission(): Promise<PermissionStatusV
   }
 }
 
-export async function getLocationPermissionState(): Promise<PermissionStatusValue> {
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    return "unsupported";
-  }
-  if (!("permissions" in navigator)) {
-    return "prompt";
-  }
-  try {
-    const status = await navigator.permissions.query({
-      name: "geolocation",
-    });
-    if (status.state === "granted") return "granted";
-    if (status.state === "denied") return "denied";
-    return "prompt";
-  } catch {
-    return "prompt";
-  }
-}
-
-export function requestLocationPermission(): Promise<PermissionStatusValue> {
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    return Promise.resolve("unsupported");
-  }
-  return new Promise((resolve) => {
-    let done = false;
-    const timer = setTimeout(() => {
-      if (!done) {
-        done = true;
-        resolve("prompt");
-      }
-    }, 6000);
-
-    navigator.geolocation.getCurrentPosition(
-      () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve("granted");
-      },
-      (err) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve(err.code === err.PERMISSION_DENIED ? "denied" : "prompt");
-      },
-      { enableHighAccuracy: true, timeout: 5500, maximumAge: 60_000 }
-    );
-  });
-}
-
 export interface DeviceNotificationInput {
   title: string;
   body: string;
@@ -241,7 +319,7 @@ export async function showDeviceNotification({
 
   if (Capacitor.isNativePlatform()) {
     try {
-      await ensureNativeAndroidCallChannel();
+      await ensureNativeAndroidChannels();
       const id = Math.floor(Date.now() % 2_000_000_000);
       await LocalNotifications.schedule({
         notifications: [
@@ -249,7 +327,7 @@ export async function showDeviceNotification({
             id,
             title,
             body,
-            channelId: urgent ? "sos_emergency_call" : "default",
+            channelId: urgent ? "sos_emergency_call" : "ridemate_general",
             actionTypeId: urgent ? "SOS_CALL_ACTIONS" : undefined,
             ongoing: urgent,
             autoCancel: !urgent,

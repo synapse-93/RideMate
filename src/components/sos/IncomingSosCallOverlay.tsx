@@ -138,18 +138,40 @@ export function IncomingSosCallOverlay({
     }
 
     let cancelled = false;
-    async function initialPoll(): Promise<void> {
+    async function syncIncoming(): Promise<void> {
       if (!cancelled) {
         await pollIncoming();
       }
     }
-    void initialPoll();
+    void syncIncoming();
+
+    function handleWakeSync(): void {
+      if (document.visibilityState === "visible") {
+        void syncIncoming();
+      }
+    }
+
+    function handlePushEvent(): void {
+      void syncIncoming();
+    }
+
+    window.addEventListener("focus", handleWakeSync);
+    document.addEventListener("visibilitychange", handleWakeSync);
+    window.addEventListener("ridemate:push-received", handlePushEvent);
+
+    // Relaxed 15s fallback while app is visible (push events trigger immediate sync)
     const timer = setInterval(() => {
-      void pollIncoming();
-    }, 2500);
+      if (document.visibilityState === "visible") {
+        void pollIncoming();
+      }
+    }, 15_000);
+
     return () => {
       cancelled = true;
       clearInterval(timer);
+      window.removeEventListener("focus", handleWakeSync);
+      document.removeEventListener("visibilitychange", handleWakeSync);
+      window.removeEventListener("ridemate:push-received", handlePushEvent);
       stopSosRingtone();
     };
   }, [authenticated, pollIncoming]);

@@ -92,6 +92,16 @@
     outline: 2px solid var(--accent-signal);
     outline-offset: 2px;
   }
+
+  ::selection {
+    background-color: rgba(255, 90, 38, 0.22);
+    color: var(--text-ink);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent-signal);
+  }
 }
 
 .pt-safe {
@@ -298,31 +308,39 @@
 }
 
 /* ============================================================================
-   Free OpenStreetMap Tile Styling (Zero API Keys)
+   Free OpenFreeMap Vector Map Styling (MapLibre GL, Zero Paid APIs)
    ============================================================================ */
 
-.leaflet-container {
+.maplibregl-map {
   font-family: var(--font-sans);
   background: var(--bg-subtle);
-  z-index: 10;
 }
 
-/* Keep Leaflet top zoom controls cleanly below floating top map pills */
-.leaflet-top {
-  top: 68px !important;
+.maplibregl-canvas:focus {
+  outline: none;
 }
 
-.leaflet-tile-pane {
-  filter: saturate(0.82) contrast(0.96) sepia(0.08);
+.maplibregl-ctrl-top-left {
+  top: 66px !important;
+  left: 10px !important;
 }
 
-.dark .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(0.75);
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(6px);
+  border-radius: 9999px;
+  font-size: 10px;
 }
 
-.leaflet-popup-content-wrapper {
-  border-radius: 14px;
-  box-shadow: 0 10px 25px -8px rgba(0, 0, 0, 0.25);
+.dark .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(23, 26, 33, 0.8);
+  color: #9499a6;
+}
+
+.maplibregl-popup-content {
+  border-radius: 12px !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 10px 24px -8px rgba(20, 21, 23, 0.28) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

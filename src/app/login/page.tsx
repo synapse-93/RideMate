@@ -10,6 +10,7 @@ import {
   KeyRound,
   LogIn,
 } from "lucide-react";
+import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
 
 const DEMO_ACCOUNTS = [
   {
@@ -85,6 +86,7 @@ function LoginFormContent() {
         return;
       }
 
+      invalidateCurrentUserCache();
       router.push(nextUrl);
       router.refresh();
     } catch {
@@ -115,6 +117,7 @@ function LoginFormContent() {
         setError(data.error ?? "Invalid verification code");
         return;
       }
+      invalidateCurrentUserCache();
       router.push(nextUrl);
       router.refresh();
     } catch {

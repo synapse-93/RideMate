@@ -12,9 +12,9 @@ import {
 import {
   getLocationPermissionState,
   getNotificationPermissionState,
+  registerDevicePush,
   requestLocationPermission,
   requestNotificationPermission,
-  subscribeToWebPush,
   type PermissionStatusValue,
 } from "@/lib/notificationsClient";
 import { playNotificationChime, unlockAudio } from "@/lib/sosAudio";
@@ -78,7 +78,7 @@ export function PermissionsSheet({
     setLocationState(loc);
     setNotifState(notif);
     if (notif === "granted") {
-      void subscribeToWebPush();
+      void registerDevicePush();
     }
     return { loc, notif };
   }, []);

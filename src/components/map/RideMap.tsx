@@ -6,7 +6,7 @@ import type { RideMapProps } from "./RideMapClient";
 const DynamicRideMap = dynamic(() => import("./RideMapClient"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-72 w-full items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)]">
+    <div className="flex h-full min-h-[260px] w-full items-center justify-center bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)]">
       Loading Bengaluru map…
     </div>
   ),

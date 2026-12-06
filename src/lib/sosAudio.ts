@@ -1,5 +1,7 @@
 "use client";
 
+import { hapticStop, hapticVibratePattern } from "@/lib/hapticsClient";
+
 interface WebkitWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
 }
@@ -70,13 +72,7 @@ function playDualToneBurst(ctx: AudioContext): void {
 }
 
 function triggerVibrationPattern(): void {
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate([450, 200, 450, 900]);
-    } catch {
-      // Ignore unsupported vibration calls
-    }
-  }
+  hapticVibratePattern([450, 200, 450, 900]);
 }
 
 /**
@@ -133,13 +129,7 @@ export function stopSosRingtone(): void {
     clearInterval(vibrateIntervalId);
     vibrateIntervalId = null;
   }
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate(0);
-    } catch {
-      // Ignore
-    }
-  }
+  hapticStop();
 }
 
 /**
@@ -179,16 +169,7 @@ export async function playHornEasterEgg(): Promise<void> {
  */
 export async function playNotificationChime(urgent = false): Promise<void> {
   const ctx = getOrCreateAudioContext();
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.vibrate === "function"
-  ) {
-    try {
-      navigator.vibrate(urgent ? [180, 90, 220] : [60]);
-    } catch {
-      // Ignore
-    }
-  }
+  hapticVibratePattern(urgent ? [180, 90, 220] : [60]);
   if (!ctx) return;
   try {
     if (ctx.state === "suspended") {

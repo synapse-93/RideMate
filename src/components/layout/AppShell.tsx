@@ -26,41 +26,26 @@ import {
   User,
   X,
 } from "lucide-react";
-import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
-import { PermissionsSheet } from "@/components/permissions/PermissionsSheet";
-import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import {
+  NotificationsDrawer,
+  type NotificationItem,
+} from "@/components/layout/NotificationsDrawer";
+import { PermissionsSheet } from "@/components/permissions/PermissionsSheet";
+import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
+import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { hapticImpact } from "@/lib/hapticsClient";
+import {
+  registerDevicePush,
   registerNotificationServiceWorker,
   showDeviceNotification,
-  subscribeToWebPush,
 } from "@/lib/notificationsClient";
 import {
   playHornEasterEgg,
   playNotificationChime,
   unlockAudio,
 } from "@/lib/sosAudio";
-import { formatRelativeTime } from "@/lib/format";
-
-export interface NavUser {
-  id: string;
-  username?: string | null;
-  fullName: string;
-  email: string;
-  role: "STUDENT" | "ADMIN";
-  gender: "MALE" | "FEMALE" | "OTHER";
-  idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
-  emailVerified: boolean;
-}
-
-interface NotificationItem {
-  id: string;
-  type: string;
-  title: string;
-  body: string;
-  read: boolean;
-  linkUrl: string | null;
-  createdAt: string;
-}
+import { syncNativeStatusBar } from "@/lib/statusBarClient";
+import { useCurrentUser } from "@/lib/useCurrentUser";
 
 const MOBILE_TAB_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -83,6 +68,16 @@ function isMapOverlayRoute(pathname: string): boolean {
   );
 }
 
+function shouldShowBottomTabs(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/find" ||
+    pathname === "/trips" ||
+    pathname === "/profile" ||
+    pathname === "/admin"
+  );
+}
+
 interface AppShellProps {
   children: ReactNode;
 }
@@ -96,7 +91,8 @@ export function AppShell({ children }: AppShellProps) {
     () => true,
     () => false
   );
-  const [user, setUser] = useState<NavUser | null>(null);
+
+  const { user } = useCurrentUser(pathname);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
@@ -108,36 +104,63 @@ export function AppShell({ children }: AppShellProps) {
     null
   );
 
-  // Subtle 5-tap Car logo Easter egg state
+  // Subtle 5-tap Car logo Easter egg
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [easterToast, setEasterToast] = useState<string | null>(null);
   const [easterConfetti, setEasterConfetti] = useState(false);
 
   const mapOverlayMode = isMapOverlayRoute(pathname);
+  const showBottomTabs = shouldShowBottomTabs(pathname);
+
+  // Sync Capacitor Android status bar color with active theme
+  useEffect(() => {
+    if (!mounted) return;
+    void syncNativeStatusBar(resolvedTheme === "dark" ? "dark" : "light");
+  }, [mounted, resolvedTheme]);
+
+  // Register SW and unlock Web Audio on first gesture
+  useEffect(() => {
+    void registerNotificationServiceWorker();
+    function handleFirstGesture(): void {
+      void unlockAudio();
+    }
+    window.addEventListener("pointerdown", handleFirstGesture, { once: true });
+    return () => window.removeEventListener("pointerdown", handleFirstGesture);
+  }, []);
+
+  // Register FCM (Android) or Web Push once signed in
+  useEffect(() => {
+    if (!user) return;
+    void registerDevicePush();
+  }, [user]);
+
+  // Allow child screens to open PermissionsSheet via event
+  useEffect(() => {
+    function openPerms(): void {
+      setPermissionsOpen(true);
+    }
+    window.addEventListener("ridemate:open-permissions", openPerms);
+    return () =>
+      window.removeEventListener("ridemate:open-permissions", openPerms);
+  }, []);
 
   const handleIncomingNotificationBatch = useCallback(
     (incoming: NotificationItem[]) => {
       if (!seededInitialNotifsRef.current) {
         seededInitialNotifsRef.current = true;
-        for (const n of incoming) {
-          seenNotifIdsRef.current.add(n.id);
-        }
+        incoming.forEach((n) => seenNotifIdsRef.current.add(n.id));
         return;
       }
 
-      const newlyArrived = incoming.filter(
+      const freshUnread = incoming.filter(
         (n) => !n.read && !seenNotifIdsRef.current.has(n.id)
       );
-      for (const n of incoming) {
-        seenNotifIdsRef.current.add(n.id);
-      }
+      incoming.forEach((n) => seenNotifIdsRef.current.add(n.id));
 
-      if (newlyArrived.length === 0) return;
-
-      const latest = newlyArrived[0];
-      const urgent =
-        latest.type === "SOS_ALERT" || latest.type === "SOS_ACKNOWLEDGED";
+      if (freshUnread.length === 0) return;
+      const latest = freshUnread[0];
+      const urgent = latest.type === "SOS_ALERT";
 
       setPushBanner(latest);
       if (pushDismissTimerRef.current) {
@@ -145,16 +168,18 @@ export function AppShell({ children }: AppShellProps) {
       }
       pushDismissTimerRef.current = setTimeout(() => {
         setPushBanner(null);
-      }, 5500);
+      }, urgent ? 9000 : 5200);
 
       void playNotificationChime(urgent);
-      void showDeviceNotification({
-        title: latest.title,
-        body: latest.body,
-        url: latest.linkUrl ?? "/trips",
-        tag: `notif-${latest.id}`,
-        urgent,
-      });
+      if (document.visibilityState !== "visible" || urgent) {
+        void showDeviceNotification({
+          title: latest.title,
+          body: latest.body,
+          url: latest.linkUrl ?? "/",
+          tag: `notif-${latest.id}`,
+          urgent,
+        });
+      }
     },
     []
   );
@@ -162,113 +187,59 @@ export function AppShell({ children }: AppShellProps) {
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { notifications: NotificationItem[] };
-        const list = data.notifications ?? [];
-        setNotifications(list);
-        handleIncomingNotificationBatch(list);
-      }
+      if (!res.ok) return;
+      const data = (await res.json()) as { notifications: NotificationItem[] };
+      const list = data.notifications ?? [];
+      setNotifications(list);
+      handleIncomingNotificationBatch(list);
     } catch {
       // Ignore transient network errors
     }
   }, [handleIncomingNotificationBatch]);
 
-  useEffect(() => {
-    void registerNotificationServiceWorker();
-    function handleOpenPermissions(): void {
-      setPermissionsOpen(true);
-    }
-    window.addEventListener("ridemate:open-permissions", handleOpenPermissions);
-    return () => {
-      window.removeEventListener(
-        "ridemate:open-permissions",
-        handleOpenPermissions
-      );
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mounted) return;
-    const targetColor = resolvedTheme === "dark" ? "#0F1115" : "#F6F4EE";
-    let meta = document.querySelector<HTMLMetaElement>(
-      'meta[name="theme-color"][data-ridemate-dynamic="true"]'
-    );
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "theme-color";
-      meta.setAttribute("data-ridemate-dynamic", "true");
-      document.head.appendChild(meta);
-    }
-    meta.content = targetColor;
-  }, [mounted, resolvedTheme]);
-
-  useEffect(() => {
-    function handleFirstGesture(): void {
-      void unlockAudio();
-    }
-    window.addEventListener("pointerdown", handleFirstGesture, {
-      once: true,
-      passive: true,
-    });
-    return () => {
-      window.removeEventListener("pointerdown", handleFirstGesture);
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function syncSession(): Promise<void> {
-      try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
-        if (cancelled) return;
-        if (res.ok) {
-          const data = (await res.json()) as { user: NavUser | null };
-          setUser(data.user ?? null);
-          if (data.user) {
-            void subscribeToWebPush();
-          }
-        } else {
-          setUser(null);
-        }
-      } catch {
-        if (!cancelled) setUser(null);
-      }
-    }
-    void syncSession();
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
-
+  // Push-driven + visibility-aware notification sync (30s calm fallback while visible)
   useEffect(() => {
     if (!user) {
       seededInitialNotifsRef.current = false;
       seenNotifIdsRef.current.clear();
       return;
     }
+
     let cancelled = false;
-    async function initialLoad(): Promise<void> {
-      try {
-        const res = await fetch("/api/notifications", { cache: "no-store" });
-        if (!cancelled && res.ok) {
-          const data = (await res.json()) as { notifications: NotificationItem[] };
-          const list = data.notifications ?? [];
-          setNotifications(list);
-          handleIncomingNotificationBatch(list);
-        }
-      } catch {
-        // Ignore
+    async function syncNow(): Promise<void> {
+      if (!cancelled) {
+        await fetchNotifications();
       }
     }
-    void initialLoad();
+    void syncNow();
+
+    function handleWake(): void {
+      if (document.visibilityState === "visible") {
+        void syncNow();
+      }
+    }
+    function handlePushEvent(): void {
+      void syncNow();
+    }
+
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+    window.addEventListener("ridemate:push-received", handlePushEvent);
+
     const interval = setInterval(() => {
-      void fetchNotifications();
-    }, 5000);
+      if (document.visibilityState === "visible") {
+        void fetchNotifications();
+      }
+    }, 30_000);
+
     return () => {
       cancelled = true;
       clearInterval(interval);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      window.removeEventListener("ridemate:push-received", handlePushEvent);
     };
-  }, [user, fetchNotifications, handleIncomingNotificationBatch]);
+  }, [user, fetchNotifications]);
 
   const activeNotifications = user ? notifications : [];
   const unreadCount = activeNotifications.filter((n) => !n.read).length;
@@ -286,6 +257,7 @@ export function AppShell({ children }: AppShellProps) {
         BLR_EASTER_LINES[Math.floor(Math.random() * BLR_EASTER_LINES.length)];
       setEasterToast(line);
       setEasterConfetti(true);
+      void hapticImpact("medium");
       void playHornEasterEgg();
       setTimeout(() => setEasterConfetti(false), 1200);
       setTimeout(() => setEasterToast(null), 3600);
@@ -333,8 +305,8 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full flex justify-center">
-      {/* Strict Mobile-Only App Frame (430px max everywhere) */}
+    <div className="flex min-h-[100dvh] w-full justify-center">
+      {/* Strict Phone-First App Frame (430px max everywhere) */}
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)] min-[480px]:shadow-[0_0_48px_-16px_rgba(20,21,23,0.16)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
         <PermissionsSheet
@@ -344,7 +316,7 @@ export function AppShell({ children }: AppShellProps) {
         />
         <ConfettiBurst active={easterConfetti} />
 
-        {/* Real-Time In-App Heads-Up Push Banner */}
+        {/* Real-Time In-App Heads-Up Banner */}
         {pushBanner && (
           <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-[410px] px-3">
             <button
@@ -370,11 +342,11 @@ export function AppShell({ children }: AppShellProps) {
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold truncate">
+                <p className="truncate text-xs font-extrabold">
                   {pushBanner.title}
                 </p>
                 <p
-                  className={`text-[11px] line-clamp-2 mt-0.5 ${
+                  className={`mt-0.5 line-clamp-2 text-[11px] ${
                     pushBanner.type === "SOS_ALERT"
                       ? "text-rose-100"
                       : "text-[var(--text-muted)]"
@@ -407,21 +379,21 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        {/* Uber/Rapido Mode-Aware Chrome: Floating over map pages, sticky bar on list pages */}
+        {/* Top Chrome: Strictly max 2 floating controls on map routes; crisp sticky bar on list routes */}
         <header
           className={
             mapOverlayMode
-              ? "fixed top-0 inset-x-0 z-40 mx-auto w-full max-w-[430px] pt-safe pointer-events-none"
-              : "sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/94 backdrop-blur-md"
+              ? "pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto w-full max-w-[430px] pt-safe"
+              : "sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/94 pt-safe backdrop-blur-md"
           }
         >
           <div className="flex h-14 items-center justify-between px-4">
-            <div className="pointer-events-auto flex items-center gap-2 min-w-0">
+            <div className="pointer-events-auto flex min-w-0 items-center gap-2">
               {pathname === "/" ? (
                 <Link
                   href="/"
                   onClick={handleBrandTap}
-                  className="btn-press flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md pl-1.5 pr-3.5 text-sm font-extrabold tracking-tight shadow-md"
+                  className="btn-press flex h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pl-2 pr-3.5 text-sm font-extrabold tracking-tight shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)] backdrop-blur-md"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-signal)] text-white">
                     <Car className="h-3.5 w-3.5 stroke-[2.4]" />
@@ -433,7 +405,7 @@ export function AppShell({ children }: AppShellProps) {
                   type="button"
                   onClick={() => router.back()}
                   aria-label="Go back"
-                  className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md text-[var(--text-ink)] shadow-md"
+                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--text-ink)] shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)] backdrop-blur-md"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -441,22 +413,22 @@ export function AppShell({ children }: AppShellProps) {
                 <Link
                   href="/"
                   onClick={handleBrandTap}
-                  className="btn-press flex items-center gap-2 font-extrabold tracking-tight text-base"
+                  className="btn-press flex min-h-[44px] items-center gap-2 text-base font-extrabold tracking-tight"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white shadow-xs">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white">
                     <Car className="h-4 w-4 stroke-[2.4]" />
                   </span>
                   <span className="tracking-[-0.03em]">RideMate</span>
                 </Link>
               )}
 
-              {user?.role === "ADMIN" && (
+              {!mapOverlayMode && user?.role === "ADMIN" && (
                 <Link
                   href="/admin"
-                  className={`btn-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold shadow-xs ${
+                  className={`btn-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold ${
                     isActive("/admin")
                       ? "bg-[var(--accent-signal)] text-white"
-                      : "border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--accent-signal)]"
+                      : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-signal)]"
                   }`}
                 >
                   <ShieldCheck className="h-3 w-3" />
@@ -466,190 +438,124 @@ export function AppShell({ children }: AppShellProps) {
             </div>
 
             <div className="pointer-events-auto flex items-center gap-2">
-              {user && (
+              {user ? (
                 <button
                   type="button"
-                  onClick={() => setBellOpen((o) => !o)}
+                  onClick={() => {
+                    void hapticImpact("light");
+                    setBellOpen((o) => !o);
+                  }}
                   aria-label="Notifications"
-                  className={`btn-press relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
-                    mapOverlayMode ? "shadow-md" : ""
+                  className={`btn-press relative flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
+                    mapOverlayMode
+                      ? "shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)]"
+                      : ""
                   }`}
                 >
                   <Bell className="h-4 w-4 text-[var(--text-ink)]" />
                   {unreadCount > 0 && (
-                    <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
+                    <span className="absolute right-2.5 top-2.5 flex h-2.5 w-2.5">
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-signal)] opacity-75" />
                       <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)]" />
                     </span>
                   )}
                 </button>
+              ) : (
+                pathname !== "/login" && (
+                  <Link
+                    href="/login"
+                    className={`btn-press inline-flex h-11 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-4 text-xs font-bold text-white ${
+                      mapOverlayMode
+                        ? "shadow-[0_6px_18px_-6px_rgba(255,90,38,0.45)]"
+                        : ""
+                    }`}
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Sign in
+                  </Link>
+                )
               )}
 
-              <button
-                type="button"
-                onClick={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
-                aria-label="Toggle color theme"
-                className={`btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
-                  mapOverlayMode ? "shadow-md" : ""
-                }`}
-              >
-                {mounted && resolvedTheme === "dark" ? (
-                  <Sun className="h-4 w-4 text-amber-400" />
-                ) : (
-                  <Moon className="h-4 w-4 text-[var(--text-ink)]" />
-                )}
-              </button>
-
-              {!user && pathname !== "/login" && (
-                <Link
-                  href="/login"
-                  className={`btn-press inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-3.5 text-xs font-bold text-white ${
-                    mapOverlayMode ? "shadow-md" : "shadow-xs"
-                  }`}
+              {/* Keep theme toggle on non-map pages so map routes strictly stay <= 2 floating controls */}
+              {!mapOverlayMode && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                  }
+                  aria-label="Toggle color theme"
+                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-subtle)]"
                 >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Sign in
-                </Link>
+                  {mounted && resolvedTheme === "dark" ? (
+                    <Sun className="h-4 w-4 text-amber-400" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-[var(--text-ink)]" />
+                  )}
+                </button>
               )}
             </div>
           </div>
         </header>
 
-        {/* Notifications Slide-Up Sheet */}
-        {bellOpen && user && (
-          <div className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45 backdrop-blur-[2px]">
-            <button
-              type="button"
-              aria-label="Close updates"
-              onClick={() => setBellOpen(false)}
-              className="flex-1 w-full cursor-default"
-            />
-            <div className="sheet-enter rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe shadow-2xl">
-              <div className="flex justify-center pt-2.5 pb-1">
-                <span className="h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
-              </div>
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Updates {unreadCount > 0 ? `· ${unreadCount} new` : ""}
-                </span>
-                <div className="flex items-center gap-3">
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void handleMarkAllRead()}
-                      className="text-xs font-bold text-[var(--accent-signal)]"
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setBellOpen(false)}
-                    aria-label="Close notifications"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-              <div className="sheet-scroll max-h-[60dvh] divide-y divide-[var(--border-subtle)] pb-4">
-                {activeNotifications.length === 0 ? (
-                  <div className="px-4 py-10 text-center text-xs text-[var(--text-muted)]">
-                    All caught up. Ride alerts and @username SOS pings show up
-                    here.
-                  </div>
-                ) : (
-                  activeNotifications.map((item) => {
-                    const isSos =
-                      item.type === "SOS_ALERT" ||
-                      item.type === "SOS_ACKNOWLEDGED";
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => void handleNotificationClick(item)}
-                        className={`btn-press w-full min-h-[56px] text-left px-4 py-3.5 transition-colors ${
-                          isSos
-                            ? "bg-rose-500/[0.08]"
-                            : !item.read
-                            ? "bg-[var(--accent-signal)]/[0.06]"
-                            : ""
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p
-                            className={`text-sm font-bold flex items-center gap-1.5 ${
-                              isSos
-                                ? "text-rose-600 dark:text-rose-300"
-                                : "text-[var(--text-ink)]"
-                            }`}
-                          >
-                            {isSos && (
-                              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                            )}
-                            <span>{item.title}</span>
-                          </p>
-                          <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
-                            {formatRelativeTime(item.createdAt)}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-2">
-                          {item.body}
-                        </p>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        <NotificationsDrawer
+          open={bellOpen && Boolean(user)}
+          notifications={activeNotifications}
+          unreadCount={unreadCount}
+          onClose={() => setBellOpen(false)}
+          onMarkAllRead={() => void handleMarkAllRead()}
+          onOpenPermissions={() => {
+            setBellOpen(false);
+            setPermissionsOpen(true);
+          }}
+          onSelectNotification={(item) => void handleNotificationClick(item)}
+        />
 
-        {/* Main Content (Map-first pages go full-bleed top; standard pages keep clean top/side spacing) */}
+        {/* Main Content */}
         <main
           className={
             mapOverlayMode
-              ? "flex-1 w-full pb-[calc(5rem+env(safe-area-inset-bottom,0px))]"
+              ? "flex-1 w-full"
               : "flex-1 w-full px-4 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]"
           }
         >
           {children}
         </main>
 
-        {/* Clean 4-Tab Uber/Rapido Thumb-Zone Bottom Bar */}
-        <nav
-          aria-label="Primary app navigation"
-          className="fixed bottom-0 inset-x-0 z-40 mx-auto w-full max-w-[430px] pb-safe border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md min-[480px]:border-x"
-        >
-          <div className="grid grid-cols-4 h-16">
-            {MOBILE_TAB_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`btn-press min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-                    active
-                      ? "text-[var(--accent-signal)]"
-                      : "text-[var(--text-muted)]"
-                  }`}
-                >
-                  <span
-                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                      active ? "pill-settle bg-[var(--accent-signal)]/12" : ""
+        {/* Clean 4-Tab Uber/Rapido Thumb-Zone Bottom Bar (hidden on focused map flows /offer and /rides/[id]) */}
+        {showBottomTabs && (
+          <nav
+            aria-label="Primary app navigation"
+            className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pb-safe backdrop-blur-md min-[480px]:border-x"
+          >
+            <div className="grid h-16 grid-cols-4">
+              {MOBILE_TAB_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => void hapticImpact("light")}
+                    className={`btn-press flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+                      active
+                        ? "text-[var(--accent-signal)]"
+                        : "text-[var(--text-muted)]"
                     }`}
                   >
-                    <Icon className="h-[19px] w-[19px]" />
-                  </span>
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
+                    <span
+                      className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                        active ? "pill-settle bg-[var(--accent-signal)]/12" : ""
+                      }`}
+                    >
+                      <Icon className="h-[19px] w-[19px]" />
+                    </span>
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   );
