@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const AUTH_COOKIE_NAME = "ridemate_token";
-export const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 export type JwtRole = "STUDENT" | "ADMIN";
 export type JwtGender = "MALE" | "FEMALE" | "OTHER";

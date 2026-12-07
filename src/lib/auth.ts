@@ -68,12 +68,14 @@ export const SAFE_USER_SELECT = {
 
 export async function setAuthCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
+  const expires = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
   cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: TOKEN_TTL_SECONDS,
+    expires,
   });
 }
 
@@ -85,6 +87,7 @@ export async function clearAuthCookie(): Promise<void> {
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 0,
+    expires: new Date(0),
   });
 }
 

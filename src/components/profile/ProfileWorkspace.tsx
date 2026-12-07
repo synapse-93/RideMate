@@ -205,7 +205,7 @@ export function ProfileWorkspace() {
 
   async function handleLogout(): Promise<void> {
     void hapticImpact("light");
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     invalidateCurrentUserCache();
     router.push("/");
     router.refresh();

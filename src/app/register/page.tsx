@@ -10,7 +10,11 @@ import {
   RefreshCw,
   UserPlus,
 } from "lucide-react";
-import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
+import {
+  invalidateCurrentUserCache,
+  setCurrentUserCache,
+  type CurrentUser,
+} from "@/lib/useCurrentUser";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -131,15 +135,20 @@ export default function RegisterPage() {
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, otp: otpInput }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { user?: CurrentUser; error?: string };
       if (!res.ok) {
         setError(data.error ?? "Invalid verification code");
         return;
       }
-      invalidateCurrentUserCache();
+      if (data.user) {
+        setCurrentUserCache(data.user);
+      } else {
+        invalidateCurrentUserCache();
+      }
       router.push("/profile");
       router.refresh();
     } catch {

@@ -97,7 +97,7 @@ export function AppShell({ children }: AppShellProps) {
     () => false
   );
 
-  const { user } = useCurrentUser(pathname);
+  const { user, loading: authLoading } = useCurrentUser(pathname);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
@@ -498,6 +498,7 @@ export function AppShell({ children }: AppShellProps) {
                         )}
                       </button>
                     ) : (
+                      !authLoading &&
                       pathname !== "/login" && (
                         <Link
                           href="/login"

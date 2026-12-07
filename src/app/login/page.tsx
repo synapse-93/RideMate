@@ -14,7 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { RideMateLogo } from "@/components/brand/RideMateLogo";
-import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
+import {
+  invalidateCurrentUserCache,
+  setCurrentUserCache,
+  type CurrentUser,
+} from "@/lib/useCurrentUser";
 
 const DEMO_ACCOUNTS = [
   {
@@ -83,10 +87,12 @@ function LoginFormContent() {
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: loginEmail, password: loginPass }),
       });
       const data = (await res.json()) as {
+        user?: CurrentUser;
         error?: string;
         requiresVerification?: boolean;
         cooldownSeconds?: number;
@@ -109,7 +115,11 @@ function LoginFormContent() {
       }
 
       setDemoSheetOpen(false);
-      invalidateCurrentUserCache();
+      if (data.user) {
+        setCurrentUserCache(data.user);
+      } else {
+        invalidateCurrentUserCache();
+      }
       router.push(nextUrl);
       router.refresh();
     } catch {
@@ -166,15 +176,20 @@ function LoginFormContent() {
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: pendingOtpEmail, otp: otpInput }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { user?: CurrentUser; error?: string };
       if (!res.ok) {
         setError(data.error ?? "Invalid verification code.");
         return;
       }
-      invalidateCurrentUserCache();
+      if (data.user) {
+        setCurrentUserCache(data.user);
+      } else {
+        invalidateCurrentUserCache();
+      }
       router.push(nextUrl);
       router.refresh();
     } catch {
