@@ -164,6 +164,10 @@ model Ride {
   womenOnly            Boolean    @default(false)
   status               RideStatus @default(OPEN)
   notes                String?
+  liveLat              Float?
+  liveLng              Float?
+  liveUpdatedAt        DateTime?
+  liveUpdatedByName    String?
   createdAt            DateTime   @default(now())
   updatedAt            DateTime   @updatedAt
 

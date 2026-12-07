@@ -4,12 +4,24 @@ import type { RideStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessWomenOnlyRides } from "@/lib/matching";
+import { sendPushToUsers } from "@/lib/pushServer";
 
 export const dynamic = "force-dynamic";
 
-const statusUpdateSchema = z.object({
-  status: z.enum(["OPEN", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
-});
+const patchRideSchema = z
+  .object({
+    status: z
+      .enum(["OPEN", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
+      .optional(),
+    liveLat: z.number().min(-90).max(90).optional(),
+    liveLng: z.number().min(-180).max(180).optional(),
+  })
+  .refine(
+    (d) =>
+      d.status !== undefined ||
+      (d.liveLat !== undefined && d.liveLng !== undefined),
+    { message: "Provide a status update or liveLat/liveLng coordinates." }
+  );
 
 const ALLOWED_TRANSITIONS: Record<RideStatus, ReadonlyArray<RideStatus>> = {
   OPEN: ["CONFIRMED", "IN_PROGRESS", "CANCELLED"],
@@ -133,9 +145,13 @@ export async function GET(
           )
       );
 
-    // Apply phone privacy toggle strictly
     const sanitizedRide = {
       ...ride,
+      // Only expose live GPS coordinates to ride participants
+      liveLat: isParticipant ? ride.liveLat : null,
+      liveLng: isParticipant ? ride.liveLng : null,
+      liveUpdatedAt: isParticipant ? ride.liveUpdatedAt : null,
+      liveUpdatedByName: isParticipant ? ride.liveUpdatedByName : null,
       driver: {
         ...ride.driver,
         phone:
@@ -148,7 +164,13 @@ export async function GET(
           : null,
       },
       requests: ride.requests
-        .filter((req) => isDriver || isAdmin || req.passengerId === user?.id || req.status === "ACCEPTED")
+        .filter(
+          (req) =>
+            isDriver ||
+            isAdmin ||
+            req.passengerId === user?.id ||
+            req.status === "ACCEPTED"
+        )
         .map((req) => ({
           ...req,
           passenger: {
@@ -189,10 +211,10 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const rawBody: unknown = await request.json();
-    const parsed = statusUpdateSchema.safeParse(rawBody);
+    const parsed = patchRideSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid status" },
+        { error: parsed.error.issues[0]?.message ?? "Invalid ride update" },
         { status: 400 }
       );
     }
@@ -210,18 +232,72 @@ export async function PATCH(
       return NextResponse.json({ error: "Ride not found." }, { status: 404 });
     }
 
-    if (ride.driverId !== user.id && user.role !== "ADMIN") {
+    const isDriver = ride.driverId === user.id;
+    const isAdmin = user.role === "ADMIN";
+    const isAcceptedRider = ride.requests.some(
+      (r) => r.passengerId === user.id && r.status === "ACCEPTED"
+    );
+
+    const { status: nextStatus, liveLat, liveLng } = parsed.data;
+    const hasCoords = liveLat !== undefined && liveLng !== undefined;
+
+    // 1. Live GPS coordinate update (either Driver OR Accepted Rider)
+    if (hasCoords && nextStatus === undefined) {
+      if (!isDriver && !isAcceptedRider && !isAdmin) {
+        return NextResponse.json(
+          { error: "Only ride participants can share live location." },
+          { status: 403 }
+        );
+      }
+      if (ride.status === "COMPLETED" || ride.status === "CANCELLED") {
+        return NextResponse.json(
+          { error: "Ride is already closed." },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.ride.update({
+        where: { id },
+        data: {
+          liveLat,
+          liveLng,
+          liveUpdatedAt: new Date(),
+          liveUpdatedByName: user.fullName,
+        },
+        select: {
+          id: true,
+          status: true,
+          liveLat: true,
+          liveLng: true,
+          liveUpdatedAt: true,
+          liveUpdatedByName: true,
+        },
+      });
+      return NextResponse.json({ ride: updated });
+    }
+
+    // 2. Status transition:
+    // Both Driver AND Accepted Rider can Start (IN_PROGRESS) or Complete (COMPLETED) the ride.
+    // Only Driver/Admin can Cancel or Confirm.
+    if (!nextStatus) {
+      return NextResponse.json({ error: "Missing status" }, { status: 400 });
+    }
+
+    const riderAllowedTransition =
+      isAcceptedRider &&
+      (nextStatus === "IN_PROGRESS" || nextStatus === "COMPLETED");
+
+    if (!isDriver && !isAdmin && !riderAllowedTransition) {
       return NextResponse.json(
-        { error: "Only the driver can update ride status." },
+        { error: "You do not have permission for this ride status change." },
         { status: 403 }
       );
     }
 
-    const nextStatus = parsed.data.status;
     if (!ALLOWED_TRANSITIONS[ride.status].includes(nextStatus)) {
       return NextResponse.json(
         {
-          error: `Cannot transition ride from ${ride.status} to ${nextStatus}.`,
+          error: `Cannot move ride from ${ride.status} to ${nextStatus}.`,
         },
         { status: 400 }
       );
@@ -229,35 +305,61 @@ export async function PATCH(
 
     const updated = await prisma.ride.update({
       where: { id },
-      data: { status: nextStatus },
+      data: {
+        status: nextStatus,
+        ...(hasCoords
+          ? {
+              liveLat,
+              liveLng,
+              liveUpdatedAt: new Date(),
+              liveUpdatedByName: user.fullName,
+            }
+          : {}),
+      },
     });
 
-    // Notify passengers on key lifecycle transitions
-    const passengerIds = ride.requests.map((r) => r.passengerId);
-    if (passengerIds.length > 0) {
+    // Notify all other participants (driver + accepted riders excluding the actor)
+    const notifyIds = Array.from(
+      new Set([
+        ride.driverId,
+        ...ride.requests
+          .filter((r) => r.status === "ACCEPTED" || nextStatus === "CANCELLED")
+          .map((r) => r.passengerId),
+      ])
+    ).filter((uid) => uid !== user.id);
+
+    if (notifyIds.length > 0) {
+      const destShort = ride.destLabel.split(",")[0];
       const titles: Record<RideStatus, string> = {
         OPEN: "Ride Reopened",
-        CONFIRMED: "Ride Confirmed by Driver",
-        IN_PROGRESS: "Ride Started — Live Tracking Active",
-        COMPLETED: "Ride Completed — Leave a Review",
-        CANCELLED: "Ride Cancelled by Driver",
+        CONFIRMED: "Ride Confirmed",
+        IN_PROGRESS: "Ride Started — Live Location Active",
+        COMPLETED: "Ride Completed",
+        CANCELLED: "Ride Cancelled",
       };
       const bodies: Record<RideStatus, string> = {
-        OPEN: `Your ride to ${ride.destLabel.split(",")[0]} is open.`,
-        CONFIRMED: `Driver confirmed the trip to ${ride.destLabel.split(",")[0]}.`,
-        IN_PROGRESS: `Your trip to ${ride.destLabel.split(",")[0]} is now in progress. Open the map to track live progress (Demo Simulation).`,
-        COMPLETED: `You have arrived at ${ride.destLabel.split(",")[0]}. Rate your co-riders now!`,
-        CANCELLED: `The driver cancelled the ride to ${ride.destLabel.split(",")[0]}.`,
+        OPEN: `Ride to ${destShort} is open.`,
+        CONFIRMED: `Ride to ${destShort} is confirmed.`,
+        IN_PROGRESS: `${user.fullName} started the ride to ${destShort}. Live location tracking is now active.`,
+        COMPLETED: `${user.fullName} marked the ride to ${destShort} completed.`,
+        CANCELLED: `The ride to ${destShort} was cancelled.`,
       };
 
       await prisma.notification.createMany({
-        data: passengerIds.map((pid) => ({
-          userId: pid,
+        data: notifyIds.map((uid) => ({
+          userId: uid,
           type: `RIDE_${nextStatus}`,
           title: titles[nextStatus],
           body: bodies[nextStatus],
           linkUrl: `/rides/${ride.id}`,
         })),
+      });
+
+      void sendPushToUsers(notifyIds, {
+        type: "NOTIFICATION",
+        title: titles[nextStatus],
+        body: bodies[nextStatus],
+        url: `/rides/${ride.id}`,
       });
     }
 
@@ -265,7 +367,7 @@ export async function PATCH(
   } catch (error: unknown) {
     console.error("PATCH /api/rides/[id] error:", error);
     return NextResponse.json(
-      { error: "Failed to update ride status." },
+      { error: "Failed to update ride." },
       { status: 500 }
     );
   }

@@ -78,8 +78,8 @@
     overscroll-behavior-y: none;
   }
 
-  /* Subtle frame backdrop outside the 430px phone frame on wide screens */
-  @media (min-width: 480px) {
+  /* Subtle frame backdrop outside the phone frame on tablets/desktops only */
+  @media (min-width: 520px) {
     body {
       background-color: var(--bg-desk);
     }
@@ -286,9 +286,14 @@
   outline: none;
 }
 
-.maplibregl-ctrl-top-left {
-  top: 72px !important;
-  left: 16px !important;
+.maplibregl-ctrl-bottom-left {
+  bottom: var(--map-attrib-bottom, 16px) !important;
+  left: 14px !important;
+  z-index: 15 !important;
+}
+
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0 !important;
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
@@ -297,6 +302,12 @@
   border-radius: 9999px;
   font-size: 10px;
   color: var(--text-muted);
+  opacity: 0.85;
+}
+
+/* Keep attribution collapsed to compact icon unless tapped so it never crowds small phones */
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {
+  display: none !important;
 }
 
 .maplibregl-popup-content {

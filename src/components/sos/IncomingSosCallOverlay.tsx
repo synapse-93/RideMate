@@ -263,7 +263,7 @@ export function IncomingSosCallOverlay({
     const googleMapsUrl = `https://maps.google.com/?q=${activeAcknowledged.lat},${activeAcknowledged.lng}`;
     return (
       <div className="fixed inset-0 z-[100] flex justify-center bg-black/80">
-        <div className="sheet-scroll flex w-full max-w-[430px] flex-col justify-between gap-4 bg-[#000000] p-5 text-white pt-safe pb-safe min-[480px]:border-x min-[480px]:border-white/15">
+        <div className="sheet-scroll flex w-full min-[520px]:max-w-[440px] flex-col justify-between gap-4 bg-[#000000] p-5 text-white pt-safe pb-safe min-[480px]:border-x min-[480px]:border-white/15">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#34C759]/20 text-[#34C759]">
@@ -394,7 +394,7 @@ export function IncomingSosCallOverlay({
       aria-label="Incoming Emergency SOS Call"
       className="fixed inset-0 z-[100] flex justify-center bg-black/90"
     >
-      <div className="flex w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#000000] px-6 py-8 text-white pt-safe pb-safe min-[480px]:border-x min-[480px]:border-white/15">
+      <div className="flex w-full min-[520px]:max-w-[440px] flex-col justify-between overflow-hidden bg-[#000000] px-6 py-8 text-white pt-safe pb-safe min-[480px]:border-x min-[480px]:border-white/15">
         <div className="flex flex-col items-center gap-2 pt-2">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#FF3B30] px-4 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-black">
             <span className="h-2 w-2 animate-ping rounded-full bg-black" />

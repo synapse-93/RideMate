@@ -202,7 +202,7 @@ export function BottomSheet({
           ? "none"
           : "transform 240ms cubic-bezier(0.2, 0, 0, 1)",
       }}
-      className={`fixed inset-x-0 z-30 mx-auto flex max-w-[430px] flex-col rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_-6px_24px_-8px_rgba(0,0,0,0.10)] will-change-transform min-[480px]:border-x ${className}`}
+      className={`fixed inset-x-0 z-30 mx-auto flex w-full min-[520px]:max-w-[440px] flex-col rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_-6px_24px_-8px_rgba(0,0,0,0.10)] will-change-transform min-[520px]:border-x ${className}`}
     >
       {/* Dedicated Drag Handle Zone */}
       <div

@@ -71,8 +71,12 @@ export interface RideDetail {
   seatsAvailable: number;
   costPerSeatInr: number;
   womenOnly: boolean;
-  status: "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  status: "OPEN" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   notes: string | null;
+  liveLat?: number | null;
+  liveLng?: number | null;
+  liveUpdatedAt?: string | null;
+  liveUpdatedByName?: string | null;
   driver: RideUser;
   requests: RideRequestItem[];
   reviews: ReviewItem[];

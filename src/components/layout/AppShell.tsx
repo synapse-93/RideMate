@@ -14,7 +14,6 @@ import {
 import {
   ArrowLeft,
   Bell,
-  Car,
   Home,
   LogIn,
   Moon,
@@ -35,6 +34,7 @@ import { PermissionsSheet } from "@/components/permissions/PermissionsSheet";
 import { IncomingSosCallOverlay } from "@/components/sos/IncomingSosCallOverlay";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import { hapticImpact } from "@/lib/hapticsClient";
+import { ensureLiveLocationStarted } from "@/lib/liveLocationStore";
 import {
   registerDevicePush,
   registerNotificationServiceWorker,
@@ -77,8 +77,6 @@ function shouldShowBottomTabs(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/find" ||
-    pathname === "/offer" ||
-    pathname.startsWith("/rides/") ||
     pathname === "/trips" ||
     pathname === "/profile" ||
     pathname === "/admin"
@@ -128,6 +126,11 @@ export function AppShell({ children }: AppShellProps) {
     if (!mounted) return;
     void syncNativeStatusBar(resolvedTheme === "dark" ? "dark" : "light");
   }, [mounted, resolvedTheme]);
+
+  // Start persistent auto-updating GPS watcher once on app entry
+  useEffect(() => {
+    ensureLiveLocationStarted();
+  }, []);
 
   // Register SW and unlock Web Audio on first gesture
   useEffect(() => {
@@ -317,8 +320,8 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="flex min-h-[100dvh] w-full justify-center">
-      {/* Phone-First App Frame (430px max everywhere) */}
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)]">
+      {/* True full-width on all phones; cleanly framed only on tablets/desktops */}
+      <div className="relative flex min-h-[100dvh] w-full min-[520px]:max-w-[440px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[520px]:border-x min-[520px]:border-[var(--border-subtle)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
         <PermissionsSheet
           authenticated={Boolean(user)}
@@ -393,7 +396,7 @@ export function AppShell({ children }: AppShellProps) {
           <header
             className={
               mapOverlayMode
-                ? "pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto w-full max-w-[430px] pt-safe"
+                ? "pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto w-full min-[520px]:max-w-[440px] pt-safe"
                 : "sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-safe"
             }
           >
@@ -409,9 +412,9 @@ export function AppShell({ children }: AppShellProps) {
                     href="/"
                     onClick={handleBrandTap}
                     aria-label="RideMate home"
-                    className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)]"
+                    className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-2 pr-3.5 py-1.5 text-[15px] font-bold tracking-[-0.01em] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)]"
                   >
-                    <Car className="h-[19px] w-[19px] text-[var(--primary)]" />
+                    <RideMateLogo size={26} />
                     <span>RideMate</span>
                   </Link>
                 ) : mapOverlayMode ? (
@@ -559,7 +562,7 @@ export function AppShell({ children }: AppShellProps) {
         {showBottomTabs && (
           <nav
             aria-label="Primary navigation"
-            className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe min-[480px]:border-x"
+            className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full min-[520px]:max-w-[440px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe min-[520px]:border-x"
           >
             <div className="grid h-16 grid-cols-4 px-2 py-1">
               {MOBILE_TAB_ITEMS.map((item) => {

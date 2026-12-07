@@ -10,22 +10,22 @@ if (typeof window !== "undefined") {
   maplibre.setWorkerUrl("/maplibre-gl-csp-worker.js");
 }
 
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import type { LatLng } from "@/lib/geo";
 import { hapticImpact } from "@/lib/hapticsClient";
-import {
-  getCurrentLocationWithLabel,
-  type ResolvedLiveLocation,
-} from "@/lib/locationClient";
+import { refreshLiveLocationNow } from "@/lib/liveLocationStore";
+import type { ResolvedLiveLocation } from "@/lib/locationClient";
 import { BENGALURU_CENTER } from "@/lib/presets";
 
 export interface RideMapProps {
   origin?: { lat: number; lng: number; label?: string } | null;
   dest?: { lat: number; lng: number; label?: string } | null;
   pickup?: { lat: number; lng: number; label?: string } | null;
+  riderPin?: { lat: number; lng: number; label?: string } | null;
   gpsDot?: { lat: number; lng: number; label?: string } | null;
-  livePosition?: { lat: number; lng: number; label?: string } | null;
+  livePosition?: { lat: number; lng: number; label?: string; isDemo?: boolean } | null;
   polyline?: ReadonlyArray<LatLng>;
   onMapClick?: (coords: LatLng) => void;
   onGpsLocate?: (loc: ResolvedLiveLocation) => void;
@@ -36,7 +36,7 @@ export interface RideMapProps {
   frameClassName?: string;
 }
 
-const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 const ROUTE_SOURCE_ID = "ridemate-route-source";
 const ROUTE_CASING_LAYER_ID = "ridemate-route-casing";
@@ -69,7 +69,7 @@ const OSM_RASTER_FALLBACK_STYLE: maplibre.StyleSpecification = {
 };
 
 function buildPinElement(
-  kind: "origin" | "dest" | "pickup" | "live" | "gps",
+  kind: "origin" | "dest" | "pickup" | "rider" | "live" | "gps",
   isDark: boolean
 ): HTMLDivElement {
   const el = document.createElement("div");
@@ -79,9 +79,20 @@ function buildPinElement(
   const ink = isDark ? "#FFFFFF" : "#000000";
   const surface = isDark ? "#1C1C1E" : "#FFFFFF";
 
-  // Pickup Dot: Solid Black circle with white core
-  if (kind === "origin" || kind === "pickup") {
+  if (kind === "origin") {
     el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:9999px;background:${ink};border:2px solid ${surface};box-shadow:0 2px 8px rgba(0,0,0,0.22);"><div style="width:5px;height:5px;border-radius:9999px;background:${surface};"></div></div>`;
+    return el;
+  }
+
+  // Confirmed driver-set pickup point
+  if (kind === "pickup") {
+    el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:9999px;background:#34C759;color:#000000;font-weight:800;font-size:10px;border:2px solid ${surface};box-shadow:0 3px 10px rgba(0,0,0,0.24);">PICKUP</div>`;
+    return el;
+  }
+
+  // Requesting rider live position pin
+  if (kind === "rider") {
+    el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:9999px;background:#007AFF;color:#FFFFFF;font-weight:800;font-size:10px;border:2px solid ${surface};box-shadow:0 3px 10px rgba(0,0,0,0.24);">RIDER</div>`;
     return el;
   }
 
@@ -196,6 +207,7 @@ export default function RideMapClient({
   origin,
   dest,
   pickup,
+  riderPin,
   gpsDot,
   livePosition,
   polyline = [],
@@ -272,7 +284,7 @@ export default function RideMapClient({
 
     map.addControl(
       new maplibre.AttributionControl({ compact: true }),
-      "top-left"
+      "bottom-left"
     );
 
     map.on("style.load", () => {
@@ -348,7 +360,7 @@ export default function RideMapClient({
     const addMarker = (
       lat: number,
       lng: number,
-      kind: "origin" | "dest" | "pickup" | "live" | "gps",
+      kind: "origin" | "dest" | "pickup" | "rider" | "live" | "gps",
       popupHtml: string
     ) => {
       const el = buildPinElement(kind, isDark);
@@ -368,7 +380,7 @@ export default function RideMapClient({
         gpsDot.lat,
         gpsDot.lng,
         "gps",
-        (gpsDot.label ?? "Your current location").replace(/</g, "&lt;")
+        (gpsDot.label ?? "Your live location").replace(/</g, "&lt;")
       );
     }
     if (origin) {
@@ -376,7 +388,7 @@ export default function RideMapClient({
         origin.lat,
         origin.lng,
         "origin",
-        `Pickup: ${(origin.label ?? "Origin").replace(/</g, "&lt;")}`
+        `Start: ${(origin.label ?? "Origin").replace(/</g, "&lt;")}`
       );
     }
     if (dest) {
@@ -387,12 +399,20 @@ export default function RideMapClient({
         `Drop-off: ${(dest.label ?? "Destination").replace(/</g, "&lt;")}`
       );
     }
+    if (riderPin) {
+      addMarker(
+        riderPin.lat,
+        riderPin.lng,
+        "rider",
+        `Rider location: ${(riderPin.label ?? "Rider").replace(/</g, "&lt;")}`
+      );
+    }
     if (pickup) {
       addMarker(
         pickup.lat,
         pickup.lng,
         "pickup",
-        `Your pickup: ${(pickup.label ?? "Pickup point").replace(/</g, "&lt;")}`
+        `Pickup point: ${(pickup.label ?? "Meeting point").replace(/</g, "&lt;")}`
       );
     }
     if (livePosition) {
@@ -400,10 +420,10 @@ export default function RideMapClient({
         livePosition.lat,
         livePosition.lng,
         "live",
-        `Driver Vehicle (Demo Simulation): ${(livePosition.label ?? "On route").replace(/</g, "&lt;")}`
+        `${livePosition.isDemo ? "Demo Simulation" : "Live Location"}: ${(livePosition.label ?? "On route").replace(/</g, "&lt;")}`
       );
     }
-  }, [origin, dest, pickup, gpsDot, livePosition, isDark]);
+  }, [origin, dest, pickup, riderPin, gpsDot, livePosition, isDark]);
 
   // Bottom-sheet-aware fitBounds framing
   useEffect(() => {
@@ -414,6 +434,7 @@ export default function RideMapClient({
     if (gpsDot) pts.push({ lat: gpsDot.lat, lng: gpsDot.lng });
     if (origin) pts.push({ lat: origin.lat, lng: origin.lng });
     if (dest) pts.push({ lat: dest.lat, lng: dest.lng });
+    if (riderPin) pts.push({ lat: riderPin.lat, lng: riderPin.lng });
     if (pickup) pts.push({ lat: pickup.lat, lng: pickup.lng });
     if (livePosition)
       pts.push({ lat: livePosition.lat, lng: livePosition.lng });
@@ -453,6 +474,7 @@ export default function RideMapClient({
     origin,
     dest,
     pickup,
+    riderPin,
     gpsDot,
     livePosition,
     polyline,
@@ -467,7 +489,7 @@ export default function RideMapClient({
     void hapticImpact("light");
 
     try {
-      const resolved = await getCurrentLocationWithLabel({ timeoutMs: 6500 });
+      const resolved = await refreshLiveLocationNow();
       if (!resolved) {
         setGpsStatus("Allow Location in settings");
         setTimeout(() => setGpsStatus(null), 3000);
@@ -497,14 +519,25 @@ export default function RideMapClient({
         });
       }
 
-      onGpsLocate?.(resolved);
+      onGpsLocate?.({
+        lat: resolved.lat,
+        lng: resolved.lng,
+        label: resolved.label,
+        accuracyMeters: resolved.accuracyMeters,
+        source: "nominatim",
+      });
     } finally {
       setLocating(false);
     }
   }
 
+  const attribStyle: CSSProperties & { "--map-attrib-bottom": string } = {
+    "--map-attrib-bottom": `calc(${Math.max(16, bottomPaddingPx + 14)}px + env(safe-area-inset-bottom, 0px))`,
+  };
+
   return (
     <div
+      style={attribStyle}
       className={`relative w-full overflow-hidden bg-[var(--bg-surface)] ${frameClassName} ${heightClassName}`}
     >
       {webglFailed ? (

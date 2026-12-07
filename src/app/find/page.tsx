@@ -30,6 +30,7 @@ import {
 } from "@/components/map/LocationAutocomplete";
 import { shortPlace } from "@/lib/format";
 import { hapticImpact } from "@/lib/hapticsClient";
+import { useLiveLocation } from "@/lib/liveLocationStore";
 
 type QuickFilter = "all" | "women-only" | "leaving-soon" | "under-50";
 
@@ -97,9 +98,16 @@ function parseQueryLocation(
 
 function FindRidesContent() {
   const searchParams = useSearchParams();
-  const [origin, setOrigin] = useState<SelectedLocation | null>(() =>
-    parseQueryLocation(searchParams, "from")
+  const { location: liveLoc } = useLiveLocation();
+  const [manualOrigin, setManualOrigin] = useState<SelectedLocation | null>(
+    () => parseQueryLocation(searchParams, "from")
   );
+  const origin: SelectedLocation | null =
+    manualOrigin ??
+    (liveLoc
+      ? { label: liveLoc.label, lat: liveLoc.lat, lng: liveLoc.lng }
+      : null);
+  const setOrigin = setManualOrigin;
   const [dest, setDest] = useState<SelectedLocation | null>(() =>
     parseQueryLocation(searchParams, "to")
   );

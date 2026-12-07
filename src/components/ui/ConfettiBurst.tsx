@@ -29,7 +29,7 @@ export function ConfettiBurst({ active }: ConfettiBurstProps) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 mx-auto flex w-full max-w-[430px] justify-center"
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 mx-auto flex w-full min-[520px]:max-w-[440px] justify-center"
     >
       <div className="relative h-2 w-2">
         {PARTICLES.map((p, idx) => {

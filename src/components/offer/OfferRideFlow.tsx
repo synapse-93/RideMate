@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   Loader2,
@@ -23,8 +23,8 @@ import {
 } from "@/lib/cost";
 import type { LatLng } from "@/lib/geo";
 import { hapticImpact, hapticNotify } from "@/lib/hapticsClient";
+import { useLiveLocation } from "@/lib/liveLocationStore";
 import { reverseGeocodeClient } from "@/lib/locationClient";
-import { CAMPUS_PRESETS } from "@/lib/presets";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 
 function defaultDepartureLocalValue(): string {
@@ -63,20 +63,27 @@ function OfferRideFlowInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useCurrentUser();
+  const { location: liveLoc } = useLiveLocation();
 
   const [detent, setDetent] = useState<SheetDetent>("collapsed");
-  const [pickMode, setPickMode] = useState<"ORIGIN" | "DEST">("ORIGIN");
+  const [pickMode, setPickMode] = useState<"ORIGIN" | "DEST">("DEST");
   const [timePickerOpen, setTimePickerOpen] = useState(false);
 
-  const [origin, setOrigin] = useState<SelectedLocation | null>(() =>
-    parseQueryLoc(searchParams, "from")
+  const [manualOrigin, setManualOrigin] = useState<SelectedLocation | null>(
+    () => parseQueryLoc(searchParams, "from")
   );
+  const origin: SelectedLocation | null = useMemo(
+    () =>
+      manualOrigin ??
+      (liveLoc
+        ? { label: liveLoc.label, lat: liveLoc.lat, lng: liveLoc.lng }
+        : null),
+    [manualOrigin, liveLoc]
+  );
+  const setOrigin = setManualOrigin;
+
   const [dest, setDest] = useState<SelectedLocation | null>(() =>
-    parseQueryLoc(searchParams, "to") ?? {
-      label: CAMPUS_PRESETS[0].label,
-      lat: CAMPUS_PRESETS[0].lat,
-      lng: CAMPUS_PRESETS[0].lng,
-    }
+    parseQueryLoc(searchParams, "to")
   );
   const [polyline, setPolyline] = useState<LatLng[]>([]);
   const [distanceKm, setDistanceKm] = useState(0);
@@ -258,7 +265,7 @@ function OfferRideFlowInner() {
         onDetentChange={setDetent}
         collapsedHeightPx={collapsedHeightPx}
         expandedHeightVh={78}
-        bottomOffsetPx={64}
+        bottomOffsetPx={0}
       >
         <form onSubmit={handlePublish} className="flex flex-col gap-3">
           {error && (

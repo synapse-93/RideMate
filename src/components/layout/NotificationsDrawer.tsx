@@ -39,7 +39,7 @@ export function NotificationsDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Notifications"
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col justify-end bg-black/45"
+      className="fixed inset-0 z-50 mx-auto flex w-full min-[520px]:max-w-[440px] flex-col justify-end bg-black/45"
     >
       <button
         type="button"

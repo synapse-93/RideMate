@@ -167,7 +167,7 @@ export function PermissionsSheet({
       role="dialog"
       aria-modal="true"
       aria-label="App permissions"
-      className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45"
+      className="fixed inset-0 z-50 mx-auto w-full min-[520px]:max-w-[440px] flex flex-col justify-end bg-black/45"
     >
       <button
         type="button"

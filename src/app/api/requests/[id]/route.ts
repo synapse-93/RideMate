@@ -7,7 +7,16 @@ import { sendPushToUsers } from "@/lib/pushServer";
 export const dynamic = "force-dynamic";
 
 const actionSchema = z.object({
-  action: z.enum(["ACCEPT", "REJECT", "CANCEL", "TOGGLE_PAYMENT"]),
+  action: z.enum([
+    "ACCEPT",
+    "SET_PICKUP",
+    "REJECT",
+    "CANCEL",
+    "TOGGLE_PAYMENT",
+  ]),
+  pickupLabel: z.string().trim().min(2).max(200).optional(),
+  pickupLat: z.number().min(-90).max(90).optional(),
+  pickupLng: z.number().min(-180).max(180).optional(),
 });
 
 export async function PATCH(
@@ -30,9 +39,12 @@ export async function PATCH(
       );
     }
 
-    const { action } = parsed.data;
+    const { action, pickupLabel, pickupLat, pickupLng } = parsed.data;
+    const hasCustomPickup =
+      pickupLabel !== undefined &&
+      pickupLat !== undefined &&
+      pickupLng !== undefined;
 
-    // Run seat accounting and state changes inside an atomic transaction
     const result = await prisma.$transaction(async (tx) => {
       const reqRecord = await tx.rideRequest.findUnique({
         where: { id },
@@ -86,17 +98,29 @@ export async function PATCH(
           };
         }
 
+        const finalPickupLabel = hasCustomPickup
+          ? pickupLabel
+          : reqRecord.pickupLabel;
+
         const updatedRequest = await tx.rideRequest.update({
           where: { id: reqRecord.id },
-          data: { status: "ACCEPTED" },
+          data: {
+            status: "ACCEPTED",
+            ...(hasCustomPickup
+              ? { pickupLabel, pickupLat, pickupLng }
+              : {}),
+          },
         });
+
+        const shortPickup = finalPickupLabel.split(",")[0];
+        const body = `Seat confirmed! Meet at ${shortPickup}.`;
 
         await tx.notification.create({
           data: {
             userId: reqRecord.passengerId,
             type: "REQUEST_ACCEPTED",
-            title: "Seat Request Accepted!",
-            body: `Your seat for ${reqRecord.ride.destLabel.split(",")[0]} has been confirmed.`,
+            title: "Seat Confirmed & Pickup Set",
+            body,
             linkUrl: `/rides/${reqRecord.rideId}`,
           },
         });
@@ -105,8 +129,58 @@ export async function PATCH(
           request: updatedRequest,
           push: {
             userId: reqRecord.passengerId,
-            title: "Seat Request Accepted!",
-            body: `Your seat for ${reqRecord.ride.destLabel.split(",")[0]} has been confirmed.`,
+            title: "Seat Confirmed & Pickup Set",
+            body,
+            url: `/rides/${reqRecord.rideId}`,
+          },
+          status: 200 as const,
+        };
+      }
+
+      if (action === "SET_PICKUP") {
+        if (!isDriver) {
+          return {
+            error: "Only the driver can set the pickup point.",
+            status: 403 as const,
+          };
+        }
+        if (!hasCustomPickup) {
+          return {
+            error: "Select a pickup point on the map or search a landmark.",
+            status: 400 as const,
+          };
+        }
+        if (reqRecord.status === "REJECTED" || reqRecord.status === "CANCELLED") {
+          return {
+            error: "Cannot update pickup on a closed request.",
+            status: 400 as const,
+          };
+        }
+
+        const updatedRequest = await tx.rideRequest.update({
+          where: { id: reqRecord.id },
+          data: { pickupLabel, pickupLat, pickupLng },
+        });
+
+        const shortPickup = pickupLabel.split(",")[0];
+        const body = `Driver set your pickup point to ${shortPickup}.`;
+
+        await tx.notification.create({
+          data: {
+            userId: reqRecord.passengerId,
+            type: "PICKUP_UPDATED",
+            title: "Pickup Point Updated",
+            body,
+            linkUrl: `/rides/${reqRecord.rideId}`,
+          },
+        });
+
+        return {
+          request: updatedRequest,
+          push: {
+            userId: reqRecord.passengerId,
+            title: "Pickup Point Updated",
+            body,
             url: `/rides/${reqRecord.rideId}`,
           },
           status: 200 as const,
@@ -193,7 +267,7 @@ export async function PATCH(
           data: {
             userId: reqRecord.ride.driverId,
             type: "REQUEST_CANCELLED",
-            title: "Passenger Cancelled Seat",
+            title: "Rider Cancelled Seat",
             body: `${reqRecord.passenger.fullName} cancelled their seat request.`,
             linkUrl: `/rides/${reqRecord.rideId}`,
           },
@@ -203,7 +277,7 @@ export async function PATCH(
           request: updatedRequest,
           push: {
             userId: reqRecord.ride.driverId,
-            title: "Passenger Cancelled Seat",
+            title: "Rider Cancelled Seat",
             body: `${reqRecord.passenger.fullName} cancelled their seat request.`,
             url: `/rides/${reqRecord.rideId}`,
           },
@@ -236,7 +310,10 @@ export async function PATCH(
     });
 
     if ("error" in result) {
-      return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
     }
 
     if ("push" in result && result.push) {
