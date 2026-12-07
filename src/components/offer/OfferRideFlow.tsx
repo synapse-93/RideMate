@@ -1,12 +1,20 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   AlertCircle,
   Loader2,
   Minus,
   Plus,
+  Route,
   Shield,
 } from "lucide-react";
 import {
@@ -21,11 +29,26 @@ import {
   formatInr,
   type CostVehicleType,
 } from "@/lib/cost";
-import type { LatLng } from "@/lib/geo";
+import {
+  estimateDurationMin as estimateTravelDurationMin,
+  haversineKm,
+  roundKm,
+  type LatLng,
+} from "@/lib/geo";
 import { hapticImpact, hapticNotify } from "@/lib/hapticsClient";
 import { useLiveLocation } from "@/lib/liveLocationStore";
 import { reverseGeocodeClient } from "@/lib/locationClient";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+
+interface RouteOption {
+  id: string;
+  label: string;
+  polyline: LatLng[];
+  distanceKm: number;
+  estimatedDurationMin: number;
+}
+
+const EMPTY_POLYLINE: ReadonlyArray<LatLng> = [];
 
 function defaultDepartureLocalValue(): string {
   const d = new Date(Date.now() + 90 * 60 * 1000);
@@ -85,9 +108,8 @@ function OfferRideFlowInner() {
   const [dest, setDest] = useState<SelectedLocation | null>(() =>
     parseQueryLoc(searchParams, "to")
   );
-  const [polyline, setPolyline] = useState<LatLng[]>([]);
-  const [distanceKm, setDistanceKm] = useState(0);
-  const [estimatedDurationMin, setEstimatedDurationMin] = useState(0);
+  const [routeOptions, setRouteOptions] = useState<RouteOption[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routing, setRouting] = useState(false);
 
   const [departureLocal, setDepartureLocal] = useState(
@@ -104,8 +126,31 @@ function OfferRideFlowInner() {
   const effectiveVehicle: CostVehicleType = user?.vehicleType ?? "CAR";
   const maxSeats = effectiveVehicle === "TWO_WHEELER" ? 1 : 4;
   const activeSeats = Math.min(seatsTotal, maxSeats);
+  const activeSeatsRef = useRef(activeSeats);
 
-  // Compute live OSRM road route when both origin & destination are set
+  useEffect(() => {
+    activeSeatsRef.current = activeSeats;
+  }, [activeSeats]);
+
+  const activeRoute = useMemo<RouteOption | null>(() => {
+    if (routeOptions.length === 0) return null;
+    return (
+      routeOptions.find((r) => r.id === selectedRouteId) ?? routeOptions[0]
+    );
+  }, [routeOptions, selectedRouteId]);
+
+  const polyline = activeRoute?.polyline ?? EMPTY_POLYLINE;
+  const alternatePolylines = useMemo(
+    () =>
+      routeOptions
+        .filter((r) => r.id !== activeRoute?.id)
+        .map((r) => r.polyline),
+    [routeOptions, activeRoute]
+  );
+  const distanceKm = activeRoute?.distanceKm ?? 0;
+  const estimatedDurationMin = activeRoute?.estimatedDurationMin ?? 0;
+
+  // Compute live Valhalla + OSRM multi-route road options when origin & dest change
   useEffect(() => {
     if (!origin || !dest) return;
 
@@ -120,6 +165,7 @@ function OfferRideFlowInner() {
           body: JSON.stringify({
             origin: { lat: origin.lat, lng: origin.lng },
             dest: { lat: dest.lat, lng: dest.lng },
+            vehicleType: effectiveVehicle,
           }),
         });
         if (!cancelled && res.ok) {
@@ -127,15 +173,27 @@ function OfferRideFlowInner() {
             polyline: LatLng[];
             distanceKm: number;
             estimatedDurationMin: number;
+            routes?: RouteOption[];
           };
-          setPolyline(data.polyline);
-          setDistanceKm(data.distanceKm);
-          setEstimatedDurationMin(data.estimatedDurationMin);
+          const nextRoutes: RouteOption[] =
+            Array.isArray(data.routes) && data.routes.length > 0
+              ? data.routes
+              : [
+                  {
+                    id: "primary-0",
+                    label: "Fastest route",
+                    polyline: data.polyline,
+                    distanceKm: data.distanceKm,
+                    estimatedDurationMin: data.estimatedDurationMin,
+                  },
+                ];
+          setRouteOptions(nextRoutes);
+          setSelectedRouteId(nextRoutes[0].id);
 
           const split = estimateFuelSplit(
-            data.distanceKm,
+            nextRoutes[0].distanceKm,
             effectiveVehicle,
-            Math.min(seatsTotal, effectiveVehicle === "TWO_WHEELER" ? 1 : 4)
+            activeSeatsRef.current
           );
           setCostPerSeatInr(split.perSeatCostInr);
         }
@@ -147,7 +205,18 @@ function OfferRideFlowInner() {
     return () => {
       cancelled = true;
     };
-  }, [origin, dest, effectiveVehicle, seatsTotal]);
+  }, [origin, dest, effectiveVehicle]);
+
+  function handleSelectRoute(option: RouteOption): void {
+    void hapticImpact("light");
+    setSelectedRouteId(option.id);
+    const est = estimateFuelSplit(
+      option.distanceKm,
+      effectiveVehicle,
+      activeSeats
+    );
+    setCostPerSeatInr(est.perSeatCostInr);
+  }
 
   async function handleMapClick(coords: LatLng): Promise<void> {
     void hapticImpact("light");
@@ -189,6 +258,25 @@ function OfferRideFlowInner() {
     setSubmitting(true);
     setError(null);
     try {
+      const fallbackDist = roundKm(
+        Math.max(0.5, haversineKm(origin, dest) * 1.22)
+      );
+      const submitPolyline: LatLng[] =
+        activeRoute && activeRoute.polyline.length >= 2
+          ? activeRoute.polyline
+          : [
+              { lat: origin.lat, lng: origin.lng },
+              { lat: dest.lat, lng: dest.lng },
+            ];
+      const submitDistanceKm =
+        activeRoute && activeRoute.distanceKm > 0
+          ? activeRoute.distanceKm
+          : fallbackDist;
+      const submitDurationMin =
+        activeRoute && activeRoute.estimatedDurationMin > 0
+          ? activeRoute.estimatedDurationMin
+          : estimateTravelDurationMin(submitDistanceKm, 24);
+
       const res = await fetch("/api/rides", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -199,6 +287,9 @@ function OfferRideFlowInner() {
           destLabel: dest.label,
           destLat: dest.lat,
           destLng: dest.lng,
+          polyline: submitPolyline,
+          distanceKm: submitDistanceKm,
+          estimatedDurationMin: submitDurationMin,
           departureTime: new Date(departureLocal).toISOString(),
           seatsTotal: activeSeats,
           costPerSeatInr,
@@ -234,20 +325,31 @@ function OfferRideFlowInner() {
       ? estimateFuelSplit(distanceKm, effectiveVehicle, activeSeats)
       : null;
 
-  const collapsedHeightPx = user?.gender === "FEMALE" ? 396 : 340;
+  const showRouteStrip = Boolean(origin && dest && (routing || routeOptions.length > 0));
+  const collapsedHeightPx =
+    (user?.gender === "FEMALE" ? 396 : 340) + (showRouteStrip ? 56 : 0);
   const bottomPaddingPx =
     detent === "collapsed" ? collapsedHeightPx + 68 : 490;
+
+  const liveGpsDot = useMemo(
+    () =>
+      liveLoc
+        ? { lat: liveLoc.lat, lng: liveLoc.lng, label: liveLoc.label }
+        : null,
+    [liveLoc]
+  );
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[var(--bg-surface)]">
       <ConfettiBurst active={showConfetti} />
 
-      {/* Top Monochrome Map Canvas with Solid Black Route Line + Pickup Dot / Drop Square */}
+      {/* Top Monochrome Map Canvas with Solid Route Line + Alternate Grey Routes */}
       <RideMap
         origin={origin}
         dest={dest}
-        gpsDot={origin}
+        gpsDot={liveGpsDot}
         polyline={polyline}
+        alternatePolylines={alternatePolylines}
         onMapClick={(coords) => void handleMapClick(coords)}
         onGpsLocate={(loc) => {
           setOrigin({ label: loc.label, lat: loc.lat, lng: loc.lng });
@@ -282,7 +384,12 @@ function OfferRideFlowInner() {
               value={origin}
               onChange={(loc) => {
                 setOrigin(loc);
-                if (loc && !dest) setPickMode("DEST");
+                if (!loc) {
+                  setRouteOptions([]);
+                  setSelectedRouteId(null);
+                } else if (!dest) {
+                  setPickMode("DEST");
+                }
               }}
               dotColor="circle"
               allowCurrentLocation
@@ -293,11 +400,61 @@ function OfferRideFlowInner() {
             <LocationAutocomplete
               placeholder="Dropoff destination"
               value={dest}
-              onChange={setDest}
+              onChange={(loc) => {
+                setDest(loc);
+                if (!loc) {
+                  setRouteOptions([]);
+                  setSelectedRouteId(null);
+                }
+              }}
               dotColor="ink"
               compact
             />
           </div>
+
+          {/* Google-Maps-Style Multi-Route Selector Chips */}
+          {showRouteStrip && (
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+              {routing ? (
+                <div className="inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" />
+                  <span>Finding best Bengaluru routes…</span>
+                </div>
+              ) : (
+                routeOptions.map((opt) => {
+                  const isSelected = opt.id === activeRoute?.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectRoute(opt)}
+                      aria-pressed={isSelected}
+                      className={`btn-press flex min-h-[44px] shrink-0 flex-col items-start justify-center rounded-[14px] border px-3 py-1.5 text-left transition-colors ${
+                        isSelected
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
+                      }`}
+                    >
+                      <span className="flex max-w-[185px] items-center gap-1 truncate text-[11px] font-semibold">
+                        <Route className="h-3 w-3 shrink-0 opacity-80" />
+                        <span className="truncate">{opt.label}</span>
+                      </span>
+                      <span
+                        className={`font-mono text-[11px] font-semibold tabular-nums ${
+                          isSelected
+                            ? "opacity-90"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {opt.distanceKm.toFixed(1)} km · ~
+                        {opt.estimatedDurationMin} min
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {/* Time, Seats, and ₹ Split Row */}
           <div className="grid grid-cols-3 gap-2">

@@ -27,6 +27,7 @@ export interface RideMapProps {
   gpsDot?: { lat: number; lng: number; label?: string } | null;
   livePosition?: { lat: number; lng: number; label?: string; isDemo?: boolean } | null;
   polyline?: ReadonlyArray<LatLng>;
+  alternatePolylines?: ReadonlyArray<ReadonlyArray<LatLng>>;
   onMapClick?: (coords: LatLng) => void;
   onGpsLocate?: (loc: ResolvedLiveLocation) => void;
   showGpsFab?: boolean;
@@ -38,6 +39,8 @@ export interface RideMapProps {
 
 const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+const ALT_ROUTE_SOURCE_ID = "ridemate-alt-routes-source";
+const ALT_ROUTE_LAYER_ID = "ridemate-alt-routes-line";
 const ROUTE_SOURCE_ID = "ridemate-route-source";
 const ROUTE_CASING_LAYER_ID = "ridemate-route-casing";
 const ROUTE_LINE_LAYER_ID = "ridemate-route-line";
@@ -133,6 +136,7 @@ function buildRouteFeature(
 function applyRouteLayer(
   map: maplibre.Map,
   polyline: ReadonlyArray<LatLng>,
+  alternatePolylines: ReadonlyArray<ReadonlyArray<LatLng>>,
   isDark: boolean,
   force = false
 ): void {
@@ -145,13 +149,51 @@ function applyRouteLayer(
       type: "FeatureCollection",
       features: hasRoute ? [buildRouteFeature(polyline)] : [],
     };
+    const altCollection: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+      type: "FeatureCollection",
+      features: alternatePolylines
+        .filter((pts) => pts.length >= 2)
+        .map((pts) => buildRouteFeature(pts)),
+    };
+
+    const altColor = isDark ? "#71717A" : "#9CA3AF";
+    const lineColor = isDark ? "#FFFFFF" : "#000000";
+    const casingColor = isDark ? "#000000" : "#FFFFFF";
+
+    const existingAlt = map.getSource(ALT_ROUTE_SOURCE_ID) as
+      | maplibre.GeoJSONSource
+      | undefined;
+
+    if (existingAlt) {
+      existingAlt.setData(altCollection);
+      if (map.getLayer(ALT_ROUTE_LAYER_ID)) {
+        map.setPaintProperty(ALT_ROUTE_LAYER_ID, "line-color", altColor);
+      }
+    } else {
+      map.addSource(ALT_ROUTE_SOURCE_ID, {
+        type: "geojson",
+        data: altCollection,
+      });
+
+      map.addLayer({
+        id: ALT_ROUTE_LAYER_ID,
+        type: "line",
+        source: ALT_ROUTE_SOURCE_ID,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": altColor,
+          "line-width": 4.5,
+          "line-opacity": 0.55,
+        },
+      });
+    }
 
     const existing = map.getSource(ROUTE_SOURCE_ID) as
       | maplibre.GeoJSONSource
       | undefined;
-
-    const lineColor = isDark ? "#FFFFFF" : "#000000";
-    const casingColor = isDark ? "#000000" : "#FFFFFF";
 
     if (existing) {
       existing.setData(feature);
@@ -203,6 +245,9 @@ function applyRouteLayer(
   }
 }
 
+const EMPTY_POLYLINE: ReadonlyArray<LatLng> = [];
+const EMPTY_ALTERNATES: ReadonlyArray<ReadonlyArray<LatLng>> = [];
+
 export default function RideMapClient({
   origin,
   dest,
@@ -210,7 +255,8 @@ export default function RideMapClient({
   riderPin,
   gpsDot,
   livePosition,
-  polyline = [],
+  polyline = EMPTY_POLYLINE,
+  alternatePolylines = EMPTY_ALTERNATES,
   onMapClick,
   onGpsLocate,
   showGpsFab = true,
@@ -228,6 +274,7 @@ export default function RideMapClient({
   const gpsMarkerRef = useRef<maplibre.Marker | null>(null);
   const onMapClickRef = useRef(onMapClick);
   const polylineRef = useRef(polyline);
+  const alternatePolylinesRef = useRef(alternatePolylines);
   const isDarkRef = useRef(isDark);
   const appliedStyleRef = useRef<string | null>(null);
   const usedRasterFallbackRef = useRef(false);
@@ -242,8 +289,9 @@ export default function RideMapClient({
 
   useEffect(() => {
     polylineRef.current = polyline;
+    alternatePolylinesRef.current = alternatePolylines;
     isDarkRef.current = isDark;
-  }, [polyline, isDark]);
+  }, [polyline, alternatePolylines, isDark]);
 
   const initialCenter = useMemo<[number, number]>(
     () =>
@@ -288,11 +336,23 @@ export default function RideMapClient({
     );
 
     map.on("style.load", () => {
-      applyRouteLayer(map, polylineRef.current, isDarkRef.current, true);
+      applyRouteLayer(
+        map,
+        polylineRef.current,
+        alternatePolylinesRef.current,
+        isDarkRef.current,
+        true
+      );
     });
 
     map.on("load", () => {
-      applyRouteLayer(map, polylineRef.current, isDarkRef.current, true);
+      applyRouteLayer(
+        map,
+        polylineRef.current,
+        alternatePolylinesRef.current,
+        isDarkRef.current,
+        true
+      );
     });
 
     map.on("error", () => {
@@ -346,8 +406,8 @@ export default function RideMapClient({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    applyRouteLayer(map, polyline, isDark, true);
-  }, [polyline, isDark]);
+    applyRouteLayer(map, polyline, alternatePolylines, isDark, true);
+  }, [polyline, alternatePolylines, isDark]);
 
   // Sync markers
   useEffect(() => {
@@ -441,7 +501,9 @@ export default function RideMapClient({
     if (polyline.length >= 2) {
       pts.push(
         polyline[0],
-        polyline[Math.floor(polyline.length / 2)],
+        polyline[Math.floor(polyline.length * 0.25)],
+        polyline[Math.floor(polyline.length * 0.5)],
+        polyline[Math.floor(polyline.length * 0.75)],
         polyline[polyline.length - 1]
       );
     }

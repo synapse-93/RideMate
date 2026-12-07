@@ -17,6 +17,7 @@ import {
   serializePolyline,
   type LatLng,
 } from "../src/lib/geo";
+import { computeRoadRoutes } from "../src/lib/routingServer";
 
 const DEMO_PASSWORD = "Password123!";
 
@@ -344,9 +345,24 @@ async function main(): Promise<void> {
   for (const spec of rideSpecs) {
     const origin = spec.waypoints[0];
     const dest = spec.waypoints[spec.waypoints.length - 1];
-    const distanceKm = roundKm(polylineLengthKm(spec.waypoints) * 1.18);
-    const estimatedDurationMin = estimateDurationMin(distanceKm, 24);
+    const roadResult = await computeRoadRoutes(origin, dest, spec.vehicleType);
+    const bestRoad = roadResult.routes[0];
+    const useRealRoad =
+      roadResult.source !== "haversine_fallback" &&
+      Boolean(bestRoad && bestRoad.polyline.length >= 2);
+
+    const routePolylinePoints = useRealRoad ? bestRoad.polyline : spec.waypoints;
+    const distanceKm = useRealRoad
+      ? bestRoad.distanceKm
+      : roundKm(polylineLengthKm(spec.waypoints) * 1.18);
+    const estimatedDurationMin = useRealRoad
+      ? bestRoad.estimatedDurationMin
+      : estimateDurationMin(distanceKm, 24);
     const cost = estimateFuelSplit(distanceKm, spec.vehicleType, spec.seatsTotal);
+
+    console.log(
+      `[seed] ${spec.id}: ${roadResult.source} (${routePolylinePoints.length} pts, ${distanceKm} km, ${estimatedDurationMin} min)`
+    );
 
     await prisma.ride.upsert({
       where: { id: spec.id },
@@ -357,7 +373,7 @@ async function main(): Promise<void> {
         destLabel: spec.destLabel,
         destLat: dest.lat,
         destLng: dest.lng,
-        routePolyline: serializePolyline(spec.waypoints),
+        routePolyline: serializePolyline(routePolylinePoints),
         distanceKm,
         estimatedDurationMin,
         departureTime: hoursFromNow(spec.departureHoursFromNow),
@@ -375,7 +391,7 @@ async function main(): Promise<void> {
         destLabel: spec.destLabel,
         destLat: dest.lat,
         destLng: dest.lng,
-        routePolyline: serializePolyline(spec.waypoints),
+        routePolyline: serializePolyline(routePolylinePoints),
         distanceKm,
         estimatedDurationMin,
         departureTime: hoursFromNow(spec.departureHoursFromNow),
