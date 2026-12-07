@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageSquare, ShieldAlert, Ticket } from "lucide-react";
 import type { SelectedLocation } from "@/components/map/LocationAutocomplete";
 import { RideMap } from "@/components/map/RideMap";
 import { RideChatTab } from "@/components/ride/RideChatTab";
@@ -11,6 +10,8 @@ import { RideSafetyTab } from "@/components/ride/RideSafetyTab";
 import type { RideDetail } from "@/components/ride/types";
 import { BottomSheet, type SheetDetent } from "@/components/ui/BottomSheet";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { formatInr } from "@/lib/cost";
+import { deriveBoardingPin } from "@/lib/format";
 import {
   interpolateAlongPolyline,
   parsePolyline,
@@ -22,6 +23,24 @@ import { useCurrentUser } from "@/lib/useCurrentUser";
 
 type RideTab = "TRIP" | "CHAT" | "SAFETY";
 
+const PROGRESS_STAGES = [
+  "Confirmed",
+  "Arriving",
+  "On Trip",
+  "Arrived",
+] as const;
+
+function computeRideStageIndex(
+  status: RideDetail["status"],
+  hasAccepted: boolean,
+  simProgress: number
+): number {
+  if (status === "COMPLETED" || simProgress >= 1) return 3;
+  if (status === "IN_PROGRESS" || simProgress >= 0.25) return 2;
+  if (hasAccepted || simProgress > 0) return 1;
+  return 0;
+}
+
 async function fetchRideDetailById(
   rideId: string
 ): Promise<{ ride: RideDetail | null; error: string | null }> {
@@ -31,7 +50,10 @@ async function fetchRideDetailById(
       return { ride: null, error: "Ride not found or unavailable." };
     }
     const data = (await res.json()) as { ride?: RideDetail };
-    return { ride: data.ride ?? null, error: data.ride ? null : "Ride not found." };
+    return {
+      ride: data.ride ?? null,
+      error: data.ride ? null : "Ride not found.",
+    };
   } catch {
     return { ride: null, error: "Network error while loading ride." };
   }
@@ -52,8 +74,21 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
   const [simPlaying, setSimPlaying] = useState(false);
   const [simProgress, setSimProgress] = useState(0);
 
+  // Allow the floating top-right Red SOS pill in AppShell to open the Safety tab directly
+  useEffect(() => {
+    function openSafety(): void {
+      setTab("SAFETY");
+      setDetent("expanded");
+    }
+    window.addEventListener("ridemate:open-ride-safety", openSafety);
+    return () =>
+      window.removeEventListener("ridemate:open-ride-safety", openSafety);
+  }, []);
+
   const reloadRide = useCallback(async () => {
-    const { ride: nextRide, error: nextErr } = await fetchRideDetailById(rideId);
+    const { ride: nextRide, error: nextErr } = await fetchRideDetailById(
+      rideId
+    );
     if (nextErr) {
       setError(nextErr);
     } else if (nextRide) {
@@ -74,7 +109,9 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
   useEffect(() => {
     let cancelled = false;
     async function initialLoad(): Promise<void> {
-      const { ride: nextRide, error: nextErr } = await fetchRideDetailById(rideId);
+      const { ride: nextRide, error: nextErr } = await fetchRideDetailById(
+        rideId
+      );
       if (cancelled) return;
       if (nextErr) {
         setError(nextErr);
@@ -119,15 +156,22 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
   );
 
   const livePosition = useMemo(() => {
-    if (!ride || polyline.length < 2 || (!simPlaying && simProgress === 0)) {
+    if (!ride || polyline.length < 2) {
       return null;
     }
-    const pos = interpolateAlongPolyline(polyline, simProgress);
+    const progressToShow =
+      simPlaying || simProgress > 0
+        ? simProgress
+        : ride.status === "IN_PROGRESS"
+        ? 0.42
+        : 0;
+    if (progressToShow === 0 && !simPlaying) return null;
+    const pos = interpolateAlongPolyline(polyline, progressToShow);
     if (!pos) return null;
     return {
       lat: pos.lat,
       lng: pos.lng,
-      label: `${Math.round(simProgress * 100)}% to ${ride.destLabel.split(",")[0]}`,
+      label: `${Math.round(progressToShow * 100)}% to ${ride.destLabel.split(",")[0]}`,
     };
   }, [ride, polyline, simPlaying, simProgress]);
 
@@ -153,7 +197,7 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
   if (loading) {
     return (
       <div className="flex h-[100dvh] items-center justify-center text-sm font-medium text-[var(--text-muted)]">
-        Loading ride pass…
+        Loading active ride…
       </div>
     );
   }
@@ -161,12 +205,12 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
   if (!ride || error) {
     return (
       <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm font-bold text-[var(--text-ink)]">
+        <p className="text-sm font-semibold text-[var(--text-ink)]">
           {error ?? "Ride not found."}
         </p>
         <Link
           href="/find"
-          className="btn-press inline-flex min-h-[44px] items-center rounded-full bg-[var(--accent-signal)] px-5 text-xs font-bold text-white"
+          className="btn-press inline-flex min-h-[44px] items-center rounded-full bg-[var(--primary)] px-5 text-xs font-semibold text-[var(--on-primary)]"
         >
           Back to Find Rides
         </Link>
@@ -174,12 +218,24 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
     );
   }
 
-  const bottomPaddingPx = detent === "collapsed" ? 295 : 470;
+  const isDriver = me?.id === ride.driverId;
+  const myRequest = me
+    ? ride.requests.find((r) => r.passengerId === me.id) ?? null
+    : null;
+  const showPin = isDriver || myRequest?.status === "ACCEPTED";
+  const boardingPin = deriveBoardingPin(ride.id);
+  const hasAccepted = ride.requests.some((r) => r.status === "ACCEPTED");
+  const stageIdx = computeRideStageIndex(ride.status, hasAccepted, simProgress);
+
+  const collapsedHeightPx = 356;
+  const bottomPaddingPx =
+    detent === "collapsed" ? collapsedHeightPx + 68 : 495;
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[var(--bg-surface)]">
       <ConfettiBurst active={showConfetti} />
 
+      {/* Live Monochrome Map */}
       <RideMap
         origin={{
           lat: ride.originLat,
@@ -191,6 +247,13 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
           lng: ride.destLng,
           label: ride.destLabel,
         }}
+        gpsDot={
+          pickup ?? {
+            lat: ride.originLat,
+            lng: ride.originLng,
+            label: "Pickup point",
+          }
+        }
         pickup={
           pickup &&
           (pickup.lat !== ride.originLat || pickup.lng !== ride.originLng)
@@ -201,60 +264,149 @@ export function RideDetailWorkspace({ rideId }: { rideId: string }) {
         polyline={polyline}
         onMapClick={(c) => void handleMapClick(c)}
         bottomPaddingPx={bottomPaddingPx}
-        topPaddingPx={68}
+        topPaddingPx={72}
         frameClassName=""
         heightClassName="h-full"
       />
 
+      {/* Overlapping Bottom Sheet: 4-Stage Stepper, Boarding PIN, and Tabs */}
       <BottomSheet
         detent={detent}
         onDetentChange={setDetent}
-        collapsedHeightPx={270}
-        expandedHeightVh={78}
-        bottomOffsetPx={0}
+        collapsedHeightPx={collapsedHeightPx}
+        expandedHeightVh={80}
+        bottomOffsetPx={64}
         header={
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1">
-            {(
-              [
-                { id: "TRIP", label: "Trip", icon: Ticket },
-                { id: "CHAT", label: "Chat", icon: MessageSquare },
-                {
-                  id: "SAFETY",
-                  label: activeSosEvents.length > 0 ? "SOS Live" : "Safety",
-                  icon: ShieldAlert,
-                },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => {
-                    void hapticImpact("light");
-                    setTab(item.id);
-                    if (item.id !== "TRIP") setDetent("expanded");
-                  }}
-                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    active
-                      ? item.id === "SAFETY" && activeSosEvents.length > 0
-                        ? "bg-rose-600 text-white shadow-2xs"
-                        : "bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
-                      : "text-[var(--text-muted)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-3">
+            {/* 4-Stage Monochrome Black Progress Stepper */}
+            <div className="grid grid-cols-4 items-center gap-1" aria-label="Ride progress">
+              {PROGRESS_STAGES.map((label, idx) => {
+                const completed = idx < stageIdx;
+                const current = idx === stageIdx;
+                return (
+                  <div
+                    key={label}
+                    className="flex flex-col items-center gap-1.5"
+                  >
+                    <div className="flex w-full items-center justify-center">
+                      <span
+                        className={`rounded-full ${
+                          current
+                            ? "h-3.5 w-3.5 bg-[var(--primary)] ring-4 ring-[var(--bg-subtle)]"
+                            : completed
+                            ? "h-3 w-3 bg-[var(--primary)]"
+                            : "h-3 w-3 bg-[var(--border-subtle)]"
+                        }`}
+                      />
+                    </div>
+                    <span
+                      className={`text-[11px] font-semibold tracking-[0.02em] ${
+                        completed || current
+                          ? "text-[var(--text-ink)]"
+                          : "text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* High-Contrast Solid Black Boarding PIN / Driver Strip */}
+            <div className="flex items-center justify-between gap-3 rounded-[16px] bg-[var(--primary)] px-4 py-3 text-[var(--on-primary)]">
+              <div className="min-w-0 flex flex-col gap-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-green)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[11px] font-semibold tracking-[0.02em] opacity-85">
+                    {ride.driver.fullName}
+                    {ride.driver.vehiclePlate
+                      ? ` · ${ride.driver.vehiclePlate}`
+                      : ride.driver.vehicleModel
+                      ? ` · ${ride.driver.vehicleModel}`
+                      : ""}
+                  </span>
+                </div>
+                <span className="truncate text-[13px] font-medium">
+                  {showPin
+                    ? `Share PIN at pickup · ~${ride.estimatedDurationMin} min trip`
+                    : `${ride.distanceKm.toFixed(1)} km · ${ride.seatsAvailable} seat${
+                        ride.seatsAvailable === 1 ? "" : "s"
+                      } left`}
+                </span>
+              </div>
+
+              {showPin ? (
+                <div className="flex shrink-0 flex-col items-center rounded-[8px] bg-[var(--bg-surface)] px-3 py-1 text-[var(--text-ink)]">
+                  <span className="text-[10px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+                    PIN
+                  </span>
+                  <span className="font-mono text-[14px] font-semibold tabular-nums tracking-widest text-[var(--text-ink)]">
+                    {boardingPin}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex shrink-0 flex-col items-center rounded-[8px] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-ink)]">
+                  <span className="font-mono text-[14px] font-semibold tabular-nums">
+                    {formatInr(ride.costPerSeatInr)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+                    per seat
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Pill Tab Switcher: Ride Info / Chat / Safety */}
+            <div
+              role="tablist"
+              aria-label="Ride details and safety"
+              className="grid grid-cols-3 gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
+            >
+              {(
+                [
+                  { id: "TRIP", label: "Ride Info" },
+                  { id: "CHAT", label: "Chat" },
+                  {
+                    id: "SAFETY",
+                    label: activeSosEvents.length > 0 ? "SOS Live" : "Safety",
+                  },
+                ] as const
+              ).map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => {
+                      void hapticImpact("light");
+                      setTab(item.id);
+                      if (item.id !== "TRIP") setDetent("expanded");
+                    }}
+                    className={`btn-press inline-flex min-h-[44px] items-center justify-center rounded-full text-[13px] font-semibold transition-colors ${
+                      active
+                        ? item.id === "SAFETY" && activeSosEvents.length > 0
+                          ? "bg-[var(--sos-red)] text-[var(--on-sos)]"
+                          : "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "bg-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         }
       >
         {notice && (
-          <div className="mb-3 rounded-xl border border-[var(--accent-signal)]/30 bg-[var(--accent-signal)]/10 px-3 py-2 text-xs font-semibold text-[var(--text-ink)]">
+          <div className="mb-3 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-ink)]">
             {notice}
           </div>
         )}

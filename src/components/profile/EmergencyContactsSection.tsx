@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  BadgeCheck,
   Bell,
   PhoneCall,
   Search,
@@ -142,31 +141,45 @@ export function EmergencyContactsSection({
   return (
     <div id="sos-circle" className="space-y-4">
       {/* Device Alert Readiness + Test SOS Call */}
-      <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-[var(--accent-signal)]" />
-            <h2 className="text-sm font-extrabold text-[var(--text-ink)]">
+            <Bell className="h-4 w-4 text-[var(--primary)]" />
+            <h2 className="text-[14px] font-bold text-[var(--text-ink)]">
               SOS Call &amp; Permissions
             </h2>
           </div>
-          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
             Demo Simulation
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl bg-[var(--bg-canvas)] px-3 py-2">
+          <div className="rounded-[12px] bg-[var(--bg-subtle)] px-3 py-2">
             <span className="text-[11px] text-[var(--text-muted)]">GPS</span>
-            <p className="font-bold capitalize text-[var(--text-ink)]">
+            <p className="flex items-center gap-1.5 font-semibold capitalize text-[var(--text-ink)]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  locPerm === "granted"
+                    ? "bg-[var(--status-green)]"
+                    : "bg-[var(--text-muted)]"
+                }`}
+              />
               {locPerm}
             </p>
           </div>
-          <div className="rounded-xl bg-[var(--bg-canvas)] px-3 py-2">
+          <div className="rounded-[12px] bg-[var(--bg-subtle)] px-3 py-2">
             <span className="text-[11px] text-[var(--text-muted)]">
               Push Alerts
             </span>
-            <p className="font-bold capitalize text-[var(--text-ink)]">
+            <p className="flex items-center gap-1.5 font-semibold capitalize text-[var(--text-ink)]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  notifPerm === "granted"
+                    ? "bg-[var(--status-green)]"
+                    : "bg-[var(--text-muted)]"
+                }`}
+              />
               {notifPerm}
             </p>
           </div>
@@ -178,7 +191,7 @@ export function EmergencyContactsSection({
             onClick={() =>
               window.dispatchEvent(new Event("ridemate:open-permissions"))
             }
-            className="btn-press min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-ink)]"
+            className="btn-press min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-ink)]"
           >
             Permissions
           </button>
@@ -186,7 +199,7 @@ export function EmergencyContactsSection({
             type="button"
             disabled={testingCall}
             onClick={() => void handleTestSosCall()}
-            className="btn-press inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 text-xs font-extrabold text-white disabled:opacity-60"
+            className="btn-press inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--sos-red)] text-xs font-semibold text-[var(--on-sos)] disabled:opacity-60"
           >
             <PhoneCall className="h-3.5 w-3.5" />
             {testingCall ? "Ringing…" : "Test SOS Call"}
@@ -195,37 +208,37 @@ export function EmergencyContactsSection({
       </div>
 
       {/* Trusted @username Circle */}
-      <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-rose-500" />
-          <h2 className="text-sm font-extrabold text-[var(--text-ink)]">
+          <ShieldAlert className="h-4 w-4 text-[var(--sos-red-text)]" />
+          <h2 className="text-[14px] font-bold text-[var(--text-ink)]">
             Emergency @username Circle
           </h2>
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
             value={contactSearch}
             onChange={(e) => setContactSearch(e.target.value)}
             placeholder="Search peer by @username…"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pl-9 pr-3 text-base text-[var(--text-ink)]"
+            className="min-h-[44px] w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-base text-[var(--text-ink)]"
           />
         </div>
 
         {visibleResults.length > 0 && (
-          <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+          <div className="divide-y divide-[var(--border-subtle)] rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
             {visibleResults.map((u) => (
               <div
                 key={u.id}
                 className="flex items-center justify-between gap-2 px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1 truncate text-xs font-bold text-[var(--text-ink)]">
+                  <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-[var(--text-ink)]">
                     {u.fullName}
                     {u.idVerificationStatus === "APPROVED" && (
-                      <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[var(--verified-green)]" />
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-green)]" />
                     )}
                   </p>
                   {u.username && (
@@ -239,7 +252,7 @@ export function EmergencyContactsSection({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleAdd(u.username!)}
-                    className="btn-press inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[var(--accent-signal)] px-3 text-xs font-bold text-white"
+                    className="btn-press inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--on-primary)]"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     Add
@@ -251,7 +264,7 @@ export function EmergencyContactsSection({
         )}
 
         {feedback && (
-          <p className="text-xs font-semibold text-[var(--accent-signal)]">
+          <p className="text-xs font-semibold text-[var(--text-ink)]">
             {feedback}
           </p>
         )}
@@ -266,10 +279,10 @@ export function EmergencyContactsSection({
             {trustedContacts.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5"
+                className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-extrabold text-[var(--text-ink)]">
+                  <p className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
                     {c.contactUser.fullName}
                   </p>
                   <p className="font-mono text-[11px] text-[var(--text-muted)]">
@@ -281,7 +294,7 @@ export function EmergencyContactsSection({
                   disabled={busy}
                   onClick={() => void handleRemove(c.id)}
                   aria-label={`Remove ${c.contactUser.fullName}`}
-                  className="btn-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-rose-500 active:bg-rose-500/10"
+                  className="btn-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--sos-red-text)] hover:bg-[var(--sos-red-soft)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -303,8 +316,8 @@ export function EmergencyContactsSection({
       </div>
 
       {/* Backup Emergency Phone */}
-      <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-        <p className="text-xs font-extrabold text-[var(--text-ink)]">
+      <div className="space-y-2.5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <p className="text-[13px] font-semibold text-[var(--text-ink)]">
           Backup Family / Guardian Contact
         </p>
         <input
@@ -312,14 +325,14 @@ export function EmergencyContactsSection({
           value={emergencyContactName}
           onChange={(e) => onEmergencyNameChange(e.target.value)}
           placeholder="Contact name (e.g., Mom)"
-          className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+          className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-base text-[var(--text-ink)]"
         />
         <input
           type="tel"
           value={emergencyContactPhone}
           onChange={(e) => onEmergencyPhoneChange(e.target.value)}
           placeholder="Phone number"
-          className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+          className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-base text-[var(--text-ink)]"
         />
       </div>
     </div>

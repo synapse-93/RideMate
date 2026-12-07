@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, ShieldCheck, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
 import { invalidateCurrentUserCache } from "@/lib/useCurrentUser";
 
 export default function RegisterPage() {
@@ -84,18 +84,18 @@ export default function RegisterPage() {
 
   return (
     <div className="animate-fade-up">
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5 shadow-xs">
+      <div className="space-y-5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--verified-green)]/12 px-2.5 py-0.5 text-[11px] font-bold text-[var(--verified-green)]">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-ink)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-green)]" />
             Verified campus rides
           </div>
-          <h1 className="text-2xl font-extrabold tracking-[-0.03em] pt-1">
+          <h1 className="pt-1 text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[var(--text-ink)]">
             {step === "FORM"
               ? "Join your campus network"
               : "Confirm your campus email"}
           </h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-[13px] text-[var(--text-muted)]">
             {step === "FORM"
               ? "Approved domains: rvce.edu.in, college.edu.in"
               : `Enter the 6-digit code for ${email}`}
@@ -103,16 +103,16 @@ export default function RegisterPage() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2 rounded-[12px] border border-[var(--sos-red)]/35 bg-[var(--sos-red-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sos-red-text)]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {step === "FORM" ? (
           <form onSubmit={handleRegister} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Full Name
               </label>
               <input
@@ -121,16 +121,16 @@ export default function RegisterPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Kavya Menon"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Campus Username
               </label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[var(--text-muted)]">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-semibold text-[var(--text-muted)]">
                   @
                 </span>
                 <input
@@ -148,7 +148,7 @@ export default function RegisterPage() {
                     )
                   }
                   placeholder="kavya_m"
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 pl-8 pr-3.5 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-8 pr-3.5 py-2 font-mono text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
                 />
               </div>
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -156,8 +156,8 @@ export default function RegisterPage() {
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 College Email
               </label>
               <input
@@ -169,13 +169,13 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="kavya@rvce.edu.in"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="space-y-1">
+                <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                   Gender
                 </label>
                 <select
@@ -183,7 +183,7 @@ export default function RegisterPage() {
                   onChange={(e) =>
                     setGender(e.target.value as "MALE" | "FEMALE" | "OTHER")
                   }
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
                 >
                   <option value="FEMALE">Female</option>
                   <option value="MALE">Male</option>
@@ -191,8 +191,8 @@ export default function RegisterPage() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="space-y-1">
+                <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                   USN / College ID
                 </label>
                 <input
@@ -201,13 +201,13 @@ export default function RegisterPage() {
                   value={collegeIdNumber}
                   onChange={(e) => setCollegeIdNumber(e.target.value)}
                   placeholder="1RV23CS045"
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Phone (Optional)
               </label>
               <input
@@ -216,12 +216,12 @@ export default function RegisterPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98450 12345"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 font-mono text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 font-mono text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Password (8+ characters)
               </label>
               <input
@@ -232,14 +232,14 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50 shadow-xs"
+              className="btn-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-50"
             >
               <UserPlus className="h-4 w-4" />
               {loading ? "Creating account…" : "Get Instant Campus Code"}
@@ -248,29 +248,29 @@ export default function RegisterPage() {
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             {demoOtp && (
-              <div className="rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 p-4 space-y-1.5 text-xs">
-                <p className="font-bold text-[var(--verified-green)] flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" />
+              <div className="space-y-1.5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs">
+                <p className="flex items-center gap-1.5 font-semibold text-[var(--text-ink)]">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--status-green)]" />
                   Instant campus code ready
                 </p>
-                <p className="text-[var(--text-ink)]">
+                <p className="text-[var(--text-muted)]">
                   Enter this 6-digit code to verify your email:{" "}
-                  <strong className="font-mono text-base tracking-widest">
+                  <strong className="font-mono text-base tracking-widest text-[var(--text-ink)]">
                     {demoOtp}
                   </strong>
                 </p>
                 <button
                   type="button"
                   onClick={() => setOtpInput(demoOtp)}
-                  className="btn-press inline-block min-h-[32px] font-bold text-[var(--accent-signal)] underline"
+                  className="btn-press inline-block min-h-[32px] font-semibold text-[var(--text-ink)] underline"
                 >
                   Auto-fill code
                 </button>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-1">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 6-Digit Campus Code
               </label>
               <input
@@ -282,14 +282,14 @@ export default function RegisterPage() {
                 value={otpInput}
                 onChange={(e) => setOtpInput(e.target.value)}
                 placeholder="000000"
-                className="w-full min-h-[48px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[var(--accent-signal)]"
+                className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[var(--primary)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn-press w-full min-h-[48px] rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-50"
+              className="btn-press min-h-[48px] w-full rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-50"
             >
               {loading ? "Verifying…" : "Verify & Continue"}
             </button>
@@ -300,7 +300,7 @@ export default function RegisterPage() {
           Already registered?{" "}
           <Link
             href="/login"
-            className="font-bold text-[var(--accent-signal)] underline"
+            className="font-semibold text-[var(--text-ink)] underline"
           >
             Sign in
           </Link>

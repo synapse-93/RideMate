@@ -39,7 +39,7 @@ export function NotificationsDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Notifications"
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col justify-end bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col justify-end bg-black/45"
     >
       <button
         type="button"
@@ -47,12 +47,12 @@ export function NotificationsDrawer({
         onClick={onClose}
         className="flex-1 w-full cursor-default"
       />
-      <div className="sheet-enter flex max-h-[75dvh] flex-col rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
-        <div className="flex justify-center pt-2.5 pb-1">
+      <div className="sheet-enter flex max-h-[75dvh] flex-col rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-sm">
+        <div className="flex justify-center pt-3 pb-1">
           <span className="h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
         </div>
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
-          <h2 className="text-sm font-extrabold tracking-tight text-[var(--text-ink)]">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3">
+          <h2 className="text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)]">
             Alerts &amp; Updates
           </h2>
           <div className="flex items-center gap-2">
@@ -60,7 +60,7 @@ export function NotificationsDrawer({
               <button
                 type="button"
                 onClick={onMarkAllRead}
-                className="min-h-[36px] px-2 text-xs font-bold text-[var(--accent-signal)]"
+                className="min-h-[36px] px-2 text-xs font-semibold text-[var(--text-ink)] underline"
               >
                 Mark all read
               </button>
@@ -68,7 +68,7 @@ export function NotificationsDrawer({
             <button
               type="button"
               onClick={onOpenPermissions}
-              className="min-h-[36px] rounded-full bg-[var(--bg-subtle)] px-2.5 text-[11px] font-bold text-[var(--text-ink)]"
+              className="min-h-[36px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-[11px] font-semibold text-[var(--text-ink)]"
             >
               Permissions
             </button>
@@ -76,7 +76,7 @@ export function NotificationsDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -86,8 +86,8 @@ export function NotificationsDrawer({
         <div className="sheet-scroll divide-y divide-[var(--border-subtle)]">
           {notifications.length === 0 ? (
             <div className="px-6 py-12 text-center space-y-2">
-              <Bell className="mx-auto h-6 w-6 text-[var(--text-muted)] opacity-50" />
-              <p className="text-sm font-bold text-[var(--text-ink)]">
+              <Bell className="mx-auto h-6 w-6 text-[var(--text-muted)]" />
+              <p className="text-sm font-semibold text-[var(--text-ink)]">
                 All caught up
               </p>
               <p className="text-xs text-[var(--text-muted)]">
@@ -102,15 +102,15 @@ export function NotificationsDrawer({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectNotification(item)}
-                  className={`btn-press flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors active:bg-[var(--bg-subtle)] ${
-                    !item.read ? "bg-[var(--accent-signal)]/[0.04]" : ""
+                  className={`btn-press flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--bg-subtle)] ${
+                    !item.read ? "bg-[var(--bg-subtle)]/60" : ""
                   }`}
                 >
                   <span
                     className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                       isSos
-                        ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                        : "bg-[var(--bg-subtle)] text-[var(--accent-signal)]"
+                        ? "bg-[var(--sos-red-soft)] text-[var(--sos-red-text)]"
+                        : "border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
                     }`}
                   >
                     {isSos ? (
@@ -121,10 +121,10 @@ export function NotificationsDrawer({
                   </span>
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-extrabold text-[var(--text-ink)]">
+                      <p className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
                         {item.title}
                       </p>
-                      <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                      <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
                         {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
@@ -133,7 +133,7 @@ export function NotificationsDrawer({
                     </p>
                   </div>
                   {!item.read && (
-                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-signal)]" />
+                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--primary)]" />
                   )}
                 </button>
               );

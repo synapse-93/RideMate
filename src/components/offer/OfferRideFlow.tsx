@@ -1,16 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpDown,
-  Clock,
-  Fuel,
   Loader2,
-  PlusCircle,
+  Minus,
+  Plus,
   Shield,
 } from "lucide-react";
 import {
@@ -28,6 +24,7 @@ import {
 import type { LatLng } from "@/lib/geo";
 import { hapticImpact, hapticNotify } from "@/lib/hapticsClient";
 import { reverseGeocodeClient } from "@/lib/locationClient";
+import { CAMPUS_PRESETS } from "@/lib/presets";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 
 function defaultDepartureLocalValue(): string {
@@ -39,16 +36,48 @@ function defaultDepartureLocalValue(): string {
   )}:${pad(d.getMinutes())}`;
 }
 
-export function OfferRideFlow() {
+function formatClockLabel(localVal: string): string {
+  const d = new Date(localVal);
+  if (Number.isNaN(d.getTime())) return "8:15 AM";
+  return d.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function parseQueryLoc(
+  params: URLSearchParams,
+  prefix: "from" | "to"
+): SelectedLocation | null {
+  const label = params.get(`${prefix}Label`);
+  const lat = Number(params.get(`${prefix}Lat`));
+  const lng = Number(params.get(`${prefix}Lng`));
+  if (label && Number.isFinite(lat) && Number.isFinite(lng)) {
+    return { label, lat, lng };
+  }
+  return null;
+}
+
+function OfferRideFlowInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useCurrentUser();
 
-  const [step, setStep] = useState<1 | 2>(1);
   const [detent, setDetent] = useState<SheetDetent>("collapsed");
   const [pickMode, setPickMode] = useState<"ORIGIN" | "DEST">("ORIGIN");
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
 
-  const [origin, setOrigin] = useState<SelectedLocation | null>(null);
-  const [dest, setDest] = useState<SelectedLocation | null>(null);
+  const [origin, setOrigin] = useState<SelectedLocation | null>(() =>
+    parseQueryLoc(searchParams, "from")
+  );
+  const [dest, setDest] = useState<SelectedLocation | null>(() =>
+    parseQueryLoc(searchParams, "to") ?? {
+      label: CAMPUS_PRESETS[0].label,
+      lat: CAMPUS_PRESETS[0].lat,
+      lng: CAMPUS_PRESETS[0].lng,
+    }
+  );
   const [polyline, setPolyline] = useState<LatLng[]>([]);
   const [distanceKm, setDistanceKm] = useState(0);
   const [estimatedDurationMin, setEstimatedDurationMin] = useState(0);
@@ -57,8 +86,8 @@ export function OfferRideFlow() {
   const [departureLocal, setDepartureLocal] = useState(
     defaultDepartureLocalValue
   );
-  const [seatsTotal, setSeatsTotal] = useState(3);
-  const [costPerSeatInr, setCostPerSeatInr] = useState(35);
+  const [seatsTotal, setSeatsTotal] = useState(2);
+  const [costPerSeatInr, setCostPerSeatInr] = useState(40);
   const [womenOnly, setWomenOnly] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -129,22 +158,14 @@ export function OfferRideFlow() {
     }
   }
 
-  function handleSwap(): void {
+  function updateSeats(delta: number): void {
     void hapticImpact("light");
-    const prev = origin;
-    setOrigin(dest);
-    setDest(prev);
-  }
-
-  function handleAdvanceStep(): void {
-    if (!origin || !dest) {
-      setError("Pick both your starting point and destination first.");
-      return;
+    const next = Math.max(1, Math.min(maxSeats, activeSeats + delta));
+    setSeatsTotal(next);
+    if (distanceKm > 0) {
+      const est = estimateFuelSplit(distanceKm, effectiveVehicle, next);
+      setCostPerSeatInr(est.perSeatCostInr);
     }
-    setError(null);
-    void hapticImpact("medium");
-    setStep(2);
-    setDetent("expanded");
   }
 
   async function handlePublish(e: FormEvent): Promise<void> {
@@ -154,7 +175,7 @@ export function OfferRideFlow() {
       return;
     }
     if (!user) {
-      router.push("/login");
+      router.push("/login?next=/offer");
       return;
     }
 
@@ -206,16 +227,19 @@ export function OfferRideFlow() {
       ? estimateFuelSplit(distanceKm, effectiveVehicle, activeSeats)
       : null;
 
-  const bottomPaddingPx = detent === "collapsed" ? 295 : 460;
+  const collapsedHeightPx = user?.gender === "FEMALE" ? 396 : 340;
+  const bottomPaddingPx =
+    detent === "collapsed" ? collapsedHeightPx + 68 : 490;
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[var(--bg-surface)]">
       <ConfettiBurst active={showConfetti} />
 
-      {/* Full-Bleed MapLibre GL Canvas */}
+      {/* Top Monochrome Map Canvas with Solid Black Route Line + Pickup Dot / Drop Square */}
       <RideMap
         origin={origin}
         dest={dest}
+        gpsDot={origin}
         polyline={polyline}
         onMapClick={(coords) => void handleMapClick(coords)}
         onGpsLocate={(loc) => {
@@ -223,276 +247,263 @@ export function OfferRideFlow() {
           setPickMode("DEST");
         }}
         bottomPaddingPx={bottomPaddingPx}
-        topPaddingPx={68}
+        topPaddingPx={72}
         frameClassName=""
         heightClassName="h-full"
       />
 
-      {/* 2-Detent Progressive Bottom Sheet */}
+      {/* Overlapping Bottom Sheet: Offer Ride Form */}
       <BottomSheet
         detent={detent}
         onDetentChange={setDetent}
-        collapsedHeightPx={270}
-        expandedHeightVh={76}
-        bottomOffsetPx={0}
-        header={
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="text-base font-extrabold tracking-tight text-[var(--text-ink)]">
-                {step === 1 ? "Offer a ride" : "Time, seats & price"}
-              </h1>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {step === 1
-                  ? `Tap map to set ${pickMode === "ORIGIN" ? "start" : "destination"}`
-                  : distanceKm > 0
-                  ? `${distanceKm.toFixed(1)} km · ~${estimatedDurationMin} min`
-                  : "Set departure details"}
-              </p>
-            </div>
-            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-ink)]">
-              {step} / 2
-            </span>
-          </div>
-        }
+        collapsedHeightPx={collapsedHeightPx}
+        expandedHeightVh={78}
+        bottomOffsetPx={64}
       >
-        {error && (
-          <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
+        <form onSubmit={handlePublish} className="flex flex-col gap-3">
+          {error && (
+            <div className="flex items-start gap-2 rounded-[12px] border border-[var(--sos-red)]/30 bg-[var(--sos-red-soft)] p-3 text-xs font-semibold text-[var(--sos-red-text)]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Pickup & Dropoff Inputs */}
+          <div className="flex flex-col gap-2">
+            <LocationAutocomplete
+              placeholder="Pickup location (tap map or GPS)"
+              value={origin}
+              onChange={(loc) => {
+                setOrigin(loc);
+                if (loc && !dest) setPickMode("DEST");
+              }}
+              dotColor="circle"
+              allowCurrentLocation
+              inlineGpsPill={!origin}
+              compact
+            />
+
+            <LocationAutocomplete
+              placeholder="Dropoff destination"
+              value={dest}
+              onChange={setDest}
+              dotColor="ink"
+              compact
+            />
           </div>
-        )}
 
-        {step === 1 ? (
-          <div className="space-y-3 pt-1">
-            {/* Map Pin Target Toggle */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1">
-              <button
-                type="button"
-                onClick={() => setPickMode("ORIGIN")}
-                className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
-                  pickMode === "ORIGIN"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
-                    : "text-[var(--text-muted)]"
-                }`}
-              >
-                Pin Start on Map
-              </button>
-              <button
-                type="button"
-                onClick={() => setPickMode("DEST")}
-                className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
-                  pickMode === "DEST"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
-                    : "text-[var(--text-muted)]"
-                }`}
-              >
-                Pin Drop-off on Map
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3">
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <LocationAutocomplete
-                  placeholder="From (GPS or stop)"
-                  value={origin}
-                  onChange={(loc) => {
-                    setOrigin(loc);
-                    if (loc && !dest) setPickMode("DEST");
-                  }}
-                  dotColor="green"
-                  allowCurrentLocation
-                  compact
-                />
-                <LocationAutocomplete
-                  placeholder="To (Destination)"
-                  value={dest}
-                  onChange={setDest}
-                  dotColor="ink"
-                  compact
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleSwap}
-                aria-label="Swap start and destination"
-                className="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]"
-              >
-                <ArrowUpDown className="h-4 w-4" />
-              </button>
-            </div>
-
-            {routing ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-signal)]" />
-                Calculating Bengaluru road route…
-              </div>
-            ) : (
-              distanceKm > 0 && (
-                <div className="flex items-center justify-between rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs">
-                  <span className="font-mono font-bold tabular-nums text-[var(--text-ink)]">
-                    {distanceKm.toFixed(1)} km · ~{estimatedDurationMin} min
-                  </span>
-                  {fuelEstimate && (
-                    <span className="font-mono font-bold tabular-nums text-[var(--verified-green)]">
-                      Est. {formatInr(fuelEstimate.perSeatCostInr)}/seat
-                    </span>
-                  )}
-                </div>
-              )
-            )}
-
+          {/* Time, Seats, and ₹ Split Row */}
+          <div className="grid grid-cols-3 gap-2">
+            {/* Leave At */}
             <button
               type="button"
-              onClick={handleAdvanceStep}
-              disabled={!origin || !dest}
-              className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] px-4 text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-45"
+              onClick={() => {
+                void hapticImpact("light");
+                setTimePickerOpen((o) => !o);
+                setDetent("expanded");
+              }}
+              className="btn-press flex flex-col gap-1 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-left"
             >
-              Next
-              <ArrowRight className="h-4 w-4" />
+              <span className="text-[11px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+                Leave at
+              </span>
+              <span className="font-mono text-[14px] font-semibold tabular-nums text-[var(--text-ink)]">
+                {formatClockLabel(departureLocal)}
+              </span>
             </button>
+
+            {/* Seats Stepper */}
+            <div className="flex flex-col gap-1 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+              <span className="text-[11px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+                Seats
+              </span>
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => updateSeats(-1)}
+                  disabled={activeSeats <= 1}
+                  aria-label="Decrease seats"
+                  className="btn-press inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] disabled:opacity-35"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="font-mono text-[14px] font-semibold tabular-nums text-[var(--text-ink)]">
+                  {activeSeats}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateSeats(1)}
+                  disabled={activeSeats >= maxSeats}
+                  aria-label="Increase seats"
+                  className="btn-press inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] disabled:opacity-35"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* ₹ Fuel Split */}
+            <label className="flex flex-col gap-1 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+              <span className="text-[11px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+                Split / seat
+              </span>
+              <div className="flex items-center font-mono text-[14px] font-semibold tabular-nums text-[var(--text-ink)]">
+                <span>₹</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  required
+                  aria-label="Fuel split per seat in rupees"
+                  value={costPerSeatInr}
+                  onChange={(e) => setCostPerSeatInr(Number(e.target.value))}
+                  className="w-full min-w-0 border-0 bg-transparent p-0 font-mono text-[14px] font-semibold tabular-nums text-[var(--text-ink)] focus:ring-0"
+                />
+              </div>
+            </label>
           </div>
-        ) : (
-          <form onSubmit={handlePublish} className="space-y-4 pt-1">
-            {/* Departure Time */}
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-ink)]">
-                <Clock className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-                Departure time
+
+          {/* Expandable Exact Departure Picker */}
+          {timePickerOpen && (
+            <div className="animate-fade-up space-y-1.5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+              <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
+                Exact departure date &amp; time
               </label>
               <input
                 type="datetime-local"
                 required
                 value={departureLocal}
                 onChange={(e) => setDepartureLocal(e.target.value)}
-                className="min-h-[46px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base font-semibold text-[var(--text-ink)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-base font-medium text-[var(--text-ink)]"
               />
             </div>
+          )}
 
-            {/* Seats Selector */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--text-ink)]">
-                  Seats to share
-                </span>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {effectiveVehicle === "TWO_WHEELER" ? "Two-wheeler" : "Car"}
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {[1, 2, 3, 4].map((count) => {
-                  const disabled = count > maxSeats;
-                  const active = activeSeats === count;
-                  return (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        void hapticImpact("light");
-                        setSeatsTotal(count);
-                        if (distanceKm > 0) {
-                          const est = estimateFuelSplit(
-                            distanceKm,
-                            effectiveVehicle,
-                            count
-                          );
-                          setCostPerSeatInr(est.perSeatCostInr);
-                        }
-                      }}
-                      className={`btn-press min-h-[44px] rounded-xl font-mono text-sm font-extrabold disabled:opacity-30 ${
-                        active
-                          ? "bg-[var(--text-ink)] text-[var(--bg-surface)]"
-                          : "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
-                      }`}
-                    >
-                      {count}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Fuel-Split Per Seat */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-1.5 font-bold text-[var(--text-ink)]">
-                  <Fuel className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-                  Fuel split per seat (₹)
-                </label>
-                {fuelEstimate && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCostPerSeatInr(fuelEstimate.perSeatCostInr)
-                    }
-                    className="font-mono text-[11px] font-bold text-[var(--verified-green)]"
-                  >
-                    Suggested: {formatInr(fuelEstimate.perSeatCostInr)}
-                  </button>
-                )}
-              </div>
-              <input
-                type="number"
-                min={0}
-                max={500}
-                required
-                value={costPerSeatInr}
-                onChange={(e) => setCostPerSeatInr(Number(e.target.value))}
-                className="min-h-[46px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base font-extrabold tabular-nums text-[var(--text-ink)]"
-              />
-            </div>
-
-            {/* Women-Only Toggle (server-enforced strictly for FEMALE drivers) */}
-            {user?.gender === "FEMALE" && (
-              <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/[0.06] px-3.5 py-2.5">
-                <span className="flex items-center gap-2 text-xs font-bold text-fuchsia-800 dark:text-fuchsia-200">
-                  <Shield className="h-4 w-4 text-fuchsia-600 dark:text-fuchsia-300" />
-                  Women-Only Campus Ride
-                </span>
-                <input
-                  type="checkbox"
-                  checked={womenOnly}
-                  onChange={(e) => setWomenOnly(e.target.checked)}
-                  className="h-5 w-5 accent-fuchsia-600"
+          {/* Women-Only Toggle Row (Strictly rendered for FEMALE users; enforced server-side) */}
+          {user?.gender === "FEMALE" && (
+            <div className="flex min-h-[48px] items-center justify-between gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Shield
+                  className="h-[18px] w-[18px] shrink-0 text-[var(--primary)]"
+                  aria-hidden="true"
                 />
-              </label>
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-[12px] font-semibold text-[var(--text-ink)]">
+                    Women-Only Co-riders
+                  </span>
+                  <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">
+                    Visible only to verified female students
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={womenOnly}
+                aria-label="Toggle Women-Only co-riders"
+                onClick={() => {
+                  void hapticImpact("light");
+                  setWomenOnly((w) => !w);
+                }}
+                className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${
+                  womenOnly
+                    ? "justify-end bg-[var(--primary)]"
+                    : "justify-start bg-[var(--border-subtle)]"
+                }`}
+              >
+                <span className="h-5 w-5 rounded-full bg-[var(--bg-surface)] shadow-sm" />
+              </button>
+            </div>
+          )}
+
+          {/* Full-Width Solid Black "Publish Ride" CTA */}
+          <button
+            type="submit"
+            disabled={submitting || !origin || !dest}
+            className="btn-press inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-5 py-3 text-[14px] font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-45"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{submitting ? "Publishing…" : "Publish Ride"}</span>
+          </button>
+
+          {/* Extra Route Metadata & Pickup Note (visible cleanly when dragged up) */}
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+            {routing ? (
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" />
+                Calculating Bengaluru road route…
+              </div>
+            ) : (
+              distanceKm > 0 && (
+                <div className="flex items-center justify-between rounded-[12px] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
+                  <span className="font-mono font-semibold tabular-nums text-[var(--text-ink)]">
+                    {distanceKm.toFixed(1)} km · ~{estimatedDurationMin} min
+                  </span>
+                  {fuelEstimate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCostPerSeatInr(fuelEstimate.perSeatCostInr)
+                      }
+                      className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-muted)] underline"
+                    >
+                      Est. {formatInr(fuelEstimate.perSeatCostInr)}/seat
+                    </button>
+                  )}
+                </div>
+              )
             )}
 
-            {/* Optional Pickup Landmark Note */}
+            <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
+              <button
+                type="button"
+                onClick={() => setPickMode("ORIGIN")}
+                className={`min-h-[36px] rounded-full text-[12px] font-semibold transition-colors ${
+                  pickMode === "ORIGIN"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                Tap Map: Pickup
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickMode("DEST")}
+                className={`min-h-[36px] rounded-full text-[12px] font-semibold transition-colors ${
+                  pickMode === "DEST"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                Tap Map: Drop-off
+              </button>
+            </div>
+
             <input
               type="text"
               maxLength={140}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional pickup note (e.g., Main Gate bus bay)"
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/70"
+              placeholder="Optional pickup note (e.g., RVCE Main Gate bus bay)"
+              className="min-h-[44px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 text-base text-[var(--text-ink)] placeholder:text-[var(--text-muted)]"
             />
-
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="btn-press flex min-h-[50px] w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
-                aria-label="Back to route step"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-press flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] px-4 text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-60"
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <PlusCircle className="h-4 w-4" />
-                )}
-                {submitting ? "Publishing…" : "Publish Ride"}
-              </button>
-            </div>
-          </form>
-        )}
+          </div>
+        </form>
       </BottomSheet>
     </div>
+  );
+}
+
+export function OfferRideFlow() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-[100dvh] items-center justify-center text-sm font-medium text-[var(--text-muted)]">
+          Loading map…
+        </div>
+      }
+    >
+      <OfferRideFlowInner />
+    </Suspense>
   );
 }

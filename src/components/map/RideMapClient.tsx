@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 if (typeof window !== "undefined") {
   maplibre.setWorkerUrl("/maplibre-gl-csp-worker.js");
 }
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, LocateFixed } from "lucide-react";
 import type { LatLng } from "@/lib/geo";
@@ -23,6 +24,7 @@ export interface RideMapProps {
   origin?: { lat: number; lng: number; label?: string } | null;
   dest?: { lat: number; lng: number; label?: string } | null;
   pickup?: { lat: number; lng: number; label?: string } | null;
+  gpsDot?: { lat: number; lng: number; label?: string } | null;
   livePosition?: { lat: number; lng: number; label?: string } | null;
   polyline?: ReadonlyArray<LatLng>;
   onMapClick?: (coords: LatLng) => void;
@@ -34,7 +36,7 @@ export interface RideMapProps {
   frameClassName?: string;
 }
 
-const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 const ROUTE_SOURCE_ID = "ridemate-route-source";
 const ROUTE_CASING_LAYER_ID = "ridemate-route-casing";
@@ -57,38 +59,50 @@ const OSM_RASTER_FALLBACK_STYLE: maplibre.StyleSpecification = {
       source: "osm",
       minzoom: 0,
       maxzoom: 19,
+      paint: {
+        "raster-saturation": -1,
+        "raster-contrast": -0.08,
+        "raster-brightness-min": 0.15,
+      },
     },
   ],
 };
 
 function buildPinElement(
-  kind: "origin" | "dest" | "pickup" | "live" | "gps"
+  kind: "origin" | "dest" | "pickup" | "live" | "gps",
+  isDark: boolean
 ): HTMLDivElement {
   const el = document.createElement("div");
   el.style.pointerEvents = "auto";
   el.style.cursor = "pointer";
 
-  if (kind === "origin") {
-    el.innerHTML = `<div style="width:18px;height:18px;border-radius:9999px;background:#10B981;border:3px solid #ffffff;box-shadow:0 3px 10px rgba(11,18,32,0.34),0 0 0 5px rgba(16,185,129,0.24);"></div>`;
+  const ink = isDark ? "#FFFFFF" : "#000000";
+  const surface = isDark ? "#1C1C1E" : "#FFFFFF";
+
+  // Pickup Dot: Solid Black circle with white core
+  if (kind === "origin" || kind === "pickup") {
+    el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:9999px;background:${ink};border:2px solid ${surface};box-shadow:0 2px 8px rgba(0,0,0,0.22);"><div style="width:5px;height:5px;border-radius:9999px;background:${surface};"></div></div>`;
     return el;
   }
 
+  // Drop Square: Solid Black square (rx 2px)
   if (kind === "dest") {
-    el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#0B1220;border:2.5px solid #ffffff;box-shadow:0 3px 10px rgba(11,18,32,0.38);"><div style="width:5px;height:5px;border-radius:1px;background:#3B82F6;"></div></div>`;
+    el.innerHTML = `<div style="width:14px;height:14px;border-radius:2px;background:${ink};border:2px solid ${surface};box-shadow:0 2px 8px rgba(0,0,0,0.24);"></div>`;
     return el;
   }
 
-  if (kind === "pickup") {
-    el.innerHTML = `<div style="width:18px;height:18px;border-radius:9999px;background:#2563EB;border:3px solid #ffffff;box-shadow:0 3px 10px rgba(37,99,235,0.35),0 0 0 5px rgba(37,99,235,0.22);"></div>`;
-    return el;
-  }
-
+  // Live GPS Blue Dot (iOS Blue #007AFF + pulsing #E5F1FF accuracy ring)
   if (kind === "gps") {
-    el.innerHTML = `<div style="width:16px;height:16px;border-radius:9999px;background:#2563EB;border:3px solid #ffffff;box-shadow:0 0 0 8px rgba(37,99,235,0.24),0 2px 8px rgba(11,18,32,0.3);"></div>`;
+    el.innerHTML = `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;"><span class="gps-pulse" style="width:44px;height:44px;border-radius:9999px;background:${
+      isDark ? "rgba(10,132,255,0.26)" : "#E5F1FF"
+    };display:block;"></span><span style="position:absolute;width:16px;height:16px;border-radius:9999px;background:${
+      isDark ? "#0A84FF" : "#007AFF"
+    };border:2.5px solid ${surface};box-shadow:0 2px 6px rgba(0,0,0,0.22);"></span></div>`;
     return el;
   }
 
-  el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;padding:3px 9px;border-radius:9999px;background:#2563EB;color:#ffffff;font-weight:800;font-size:10px;letter-spacing:0.06em;border:2.5px solid #ffffff;box-shadow:0 0 0 7px rgba(37,99,235,0.26),0 4px 12px rgba(11,18,32,0.34);">LIVE</div>`;
+  // Live Driver Car Marker: Solid Black circle with crisp white car icon
+  el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9999px;background:${ink};color:${surface};border:2px solid ${surface};box-shadow:0 3px 10px rgba(0,0,0,0.25);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></div>`;
   return el;
 }
 
@@ -125,21 +139,16 @@ function applyRouteLayer(
       | maplibre.GeoJSONSource
       | undefined;
 
+    const lineColor = isDark ? "#FFFFFF" : "#000000";
+    const casingColor = isDark ? "#000000" : "#FFFFFF";
+
     if (existing) {
       existing.setData(feature);
       if (map.getLayer(ROUTE_CASING_LAYER_ID)) {
-        map.setPaintProperty(
-          ROUTE_CASING_LAYER_ID,
-          "line-color",
-          isDark ? "#0B1220" : "#FFFFFF"
-        );
+        map.setPaintProperty(ROUTE_CASING_LAYER_ID, "line-color", casingColor);
       }
       if (map.getLayer(ROUTE_LINE_LAYER_ID)) {
-        map.setPaintProperty(
-          ROUTE_LINE_LAYER_ID,
-          "line-color",
-          isDark ? "#3B82F6" : "#2563EB"
-        );
+        map.setPaintProperty(ROUTE_LINE_LAYER_ID, "line-color", lineColor);
       }
       return;
     }
@@ -158,8 +167,8 @@ function applyRouteLayer(
         "line-cap": "round",
       },
       paint: {
-        "line-color": isDark ? "#0B1220" : "#FFFFFF",
-        "line-width": 8,
+        "line-color": casingColor,
+        "line-width": 7,
         "line-opacity": 0.92,
       },
     });
@@ -173,9 +182,9 @@ function applyRouteLayer(
         "line-cap": "round",
       },
       paint: {
-        "line-color": isDark ? "#3B82F6" : "#2563EB",
-        "line-width": 4.5,
-        "line-opacity": 0.98,
+        "line-color": lineColor,
+        "line-width": 4,
+        "line-opacity": 1,
       },
     });
   } catch {
@@ -187,15 +196,16 @@ export default function RideMapClient({
   origin,
   dest,
   pickup,
+  gpsDot,
   livePosition,
   polyline = [],
   onMapClick,
   onGpsLocate,
   showGpsFab = true,
   bottomPaddingPx = 48,
-  topPaddingPx = 56,
+  topPaddingPx = 64,
   heightClassName = "h-72",
-  frameClassName = "rounded-2xl border border-[var(--border-subtle)]",
+  frameClassName = "rounded-[16px] border border-[var(--border-subtle)]",
 }: RideMapProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -225,14 +235,16 @@ export default function RideMapClient({
 
   const initialCenter = useMemo<[number, number]>(
     () =>
-      origin
+      gpsDot
+        ? [gpsDot.lng, gpsDot.lat]
+        : origin
         ? [origin.lng, origin.lat]
         : [BENGALURU_CENTER.lng, BENGALURU_CENTER.lat],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
-  // Initialize MapLibre GL v5 (self-contained worker, zero external worker 404s)
+  // Initialize MapLibre GL v5 with OpenFreeMap Positron monochrome style
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
@@ -247,7 +259,7 @@ export default function RideMapClient({
         container,
         style: styleUrl,
         center: initialCenter,
-        zoom: 12.2,
+        zoom: 12.6,
         attributionControl: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -307,7 +319,7 @@ export default function RideMapClient({
     };
   }, [initialCenter]);
 
-  // Swap OpenFreeMap vector style cleanly when theme toggles
+  // Swap OpenFreeMap vector style when theme toggles
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -336,27 +348,35 @@ export default function RideMapClient({
     const addMarker = (
       lat: number,
       lng: number,
-      kind: "origin" | "dest" | "pickup" | "live",
+      kind: "origin" | "dest" | "pickup" | "live" | "gps",
       popupHtml: string
     ) => {
-      const el = buildPinElement(kind);
+      const el = buildPinElement(kind, isDark);
       const marker = new maplibre.Marker({ element: el, anchor: "center" })
         .setLngLat([lng, lat])
         .setPopup(
           new maplibre.Popup({ offset: 14, closeButton: false }).setHTML(
-            `<div style="font-size:12px;font-weight:600;color:#0B1220;padding:2px 4px;">${popupHtml}</div>`
+            `<div style="font-size:12px;font-weight:600;padding:2px 4px;">${popupHtml}</div>`
           )
         )
         .addTo(map);
       markersRef.current.push(marker);
     };
 
+    if (gpsDot) {
+      addMarker(
+        gpsDot.lat,
+        gpsDot.lng,
+        "gps",
+        (gpsDot.label ?? "Your current location").replace(/</g, "&lt;")
+      );
+    }
     if (origin) {
       addMarker(
         origin.lat,
         origin.lng,
         "origin",
-        `Start: ${(origin.label ?? "Origin").replace(/</g, "&lt;")}`
+        `Pickup: ${(origin.label ?? "Origin").replace(/</g, "&lt;")}`
       );
     }
     if (dest) {
@@ -380,10 +400,10 @@ export default function RideMapClient({
         livePosition.lat,
         livePosition.lng,
         "live",
-        `Live Vehicle (Demo Simulation): ${(livePosition.label ?? "On route").replace(/</g, "&lt;")}`
+        `Driver Vehicle (Demo Simulation): ${(livePosition.label ?? "On route").replace(/</g, "&lt;")}`
       );
     }
-  }, [origin, dest, pickup, livePosition]);
+  }, [origin, dest, pickup, gpsDot, livePosition, isDark]);
 
   // Bottom-sheet-aware fitBounds framing
   useEffect(() => {
@@ -391,6 +411,7 @@ export default function RideMapClient({
     if (!map) return;
 
     const pts: LatLng[] = [];
+    if (gpsDot) pts.push({ lat: gpsDot.lat, lng: gpsDot.lng });
     if (origin) pts.push({ lat: origin.lat, lng: origin.lng });
     if (dest) pts.push({ lat: dest.lat, lng: dest.lng });
     if (pickup) pts.push({ lat: pickup.lat, lng: pickup.lng });
@@ -432,6 +453,7 @@ export default function RideMapClient({
     origin,
     dest,
     pickup,
+    gpsDot,
     livePosition,
     polyline,
     bottomPaddingPx,
@@ -447,7 +469,7 @@ export default function RideMapClient({
     try {
       const resolved = await getCurrentLocationWithLabel({ timeoutMs: 6500 });
       if (!resolved) {
-        setGpsStatus("Allow Location in phone settings");
+        setGpsStatus("Allow Location in settings");
         setTimeout(() => setGpsStatus(null), 3000);
         return;
       }
@@ -456,7 +478,7 @@ export default function RideMapClient({
       if (map) {
         gpsMarkerRef.current?.remove();
         gpsMarkerRef.current = new maplibre.Marker({
-          element: buildPinElement("gps"),
+          element: buildPinElement("gps", isDark),
           anchor: "center",
         })
           .setLngLat([resolved.lng, resolved.lat])
@@ -471,7 +493,7 @@ export default function RideMapClient({
             left: 28,
             right: 28,
           },
-          duration: 650,
+          duration: 600,
         });
       }
 
@@ -483,7 +505,7 @@ export default function RideMapClient({
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-[var(--bg-subtle)] ${frameClassName} ${heightClassName}`}
+      className={`relative w-full overflow-hidden bg-[var(--bg-surface)] ${frameClassName} ${heightClassName}`}
     >
       {webglFailed ? (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[var(--bg-subtle)] p-6 text-center">
@@ -491,7 +513,7 @@ export default function RideMapClient({
             Bengaluru Map
           </p>
           <p className="text-[11px] text-[var(--text-muted)]">
-            {origin?.label ? origin.label : "Bengaluru"}
+            {origin?.label ? origin.label : "Mysore Road · RVCE"}
             {dest?.label ? ` → ${dest.label}` : ""}
           </p>
         </div>
@@ -499,14 +521,16 @@ export default function RideMapClient({
         <div ref={containerRef} className="h-full w-full" />
       )}
 
-      {/* Floating Recenter-to-GPS FAB */}
+      {/* Floating Recenter-to-GPS Crosshair Button above Sheet */}
       {showGpsFab && !webglFailed && (
         <div
-          className="pointer-events-none absolute right-3 z-20 flex items-center gap-2"
-          style={{ bottom: `${Math.max(16, bottomPaddingPx + 12)}px` }}
+          className="pointer-events-none absolute right-5 z-20 flex items-center gap-2"
+          style={{
+            bottom: `calc(${Math.max(16, bottomPaddingPx + 14)}px + env(safe-area-inset-bottom, 0px))`,
+          }}
         >
           {gpsStatus && (
-            <span className="pointer-events-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-1.5 text-[11px] font-semibold text-[var(--text-ink)] shadow-md backdrop-blur-md">
+            <span className="pointer-events-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-ink)] shadow-sm">
               {gpsStatus}
             </span>
           )}
@@ -514,13 +538,13 @@ export default function RideMapClient({
             type="button"
             onClick={() => void handleRecenterGps()}
             disabled={locating}
-            aria-label="Center map on my location"
-            className="btn-press pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--text-ink)] shadow-[0_6px_18px_-6px_rgba(11,18,32,0.34)] backdrop-blur-md disabled:opacity-70"
+            aria-label="Recenter map to current location"
+            className="btn-press pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)] disabled:opacity-70"
           >
             {locating ? (
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-signal)]" />
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--primary)]" />
             ) : (
-              <LocateFixed className="h-4 w-4 text-[var(--text-ink)]" />
+              <LocateFixed className="h-5 w-5 text-[var(--text-ink)]" />
             )}
           </button>
         </div>

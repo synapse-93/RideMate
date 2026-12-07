@@ -29,29 +29,34 @@ interface PermissionsSheetProps {
 
 function badgeLabel(state: PermissionStatusValue): {
   text: string;
+  dot: string;
   tone: string;
 } {
   if (state === "granted") {
     return {
       text: "Allowed",
-      tone: "bg-[var(--verified-green)]/12 text-[var(--verified-green)]",
+      dot: "bg-[var(--status-green)]",
+      tone: "bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-ink)]",
     };
   }
   if (state === "denied") {
     return {
       text: "Blocked",
-      tone: "bg-rose-500/12 text-rose-600 dark:text-rose-300",
+      dot: "bg-[var(--sos-red)]",
+      tone: "bg-[var(--sos-red-soft)] text-[var(--sos-red-text)]",
     };
   }
   if (state === "unsupported") {
     return {
       text: "Browser N/A",
+      dot: "bg-[var(--text-muted)]",
       tone: "bg-[var(--bg-subtle)] text-[var(--text-muted)]",
     };
   }
   return {
     text: "Needed",
-    tone: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+    dot: "bg-[var(--primary)]",
+    tone: "bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-ink)]",
   };
 }
 
@@ -138,7 +143,10 @@ export function PermissionsSheet({
         // Ignore
       }
 
-      if (locRes === "granted" && (notifRes === "granted" || notifRes === "unsupported")) {
+      if (
+        locRes === "granted" &&
+        (notifRes === "granted" || notifRes === "unsupported")
+      ) {
         setTimeout(() => {
           setAutoOpen(false);
           onExternalClose();
@@ -159,7 +167,7 @@ export function PermissionsSheet({
       role="dialog"
       aria-modal="true"
       aria-label="App permissions"
-      className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 mx-auto max-w-[430px] flex flex-col justify-end bg-black/45"
     >
       <button
         type="button"
@@ -167,18 +175,18 @@ export function PermissionsSheet({
         onClick={dismiss}
         className="flex-1 w-full cursor-default"
       />
-      <div className="sheet-enter rounded-t-[24px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-5">
+      <div className="sheet-enter rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-sm space-y-5">
         <div className="flex justify-center">
           <span className="h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
         </div>
 
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[var(--accent-signal)]" />
+            <h2 className="text-[20px] font-bold tracking-[-0.015em] flex items-center gap-2 text-[var(--text-ink)]">
+              <ShieldCheck className="h-5 w-5 text-[var(--primary)]" />
               Enable RideMate Alerts
             </h2>
-            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">
               Allow location, notifications, and sound so pickup pins work and
               emergency @username SOS calls ring aloud.
             </p>
@@ -187,20 +195,20 @@ export function PermissionsSheet({
             type="button"
             onClick={dismiss}
             aria-label="Close"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40">
+        <div className="divide-y divide-[var(--border-subtle)] rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
           <div className="flex items-center justify-between gap-3 p-3.5">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-signal)]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]">
                 <MapPin className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--text-ink)]">
+                <p className="text-[13px] font-semibold text-[var(--text-ink)]">
                   Live GPS Location
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
@@ -209,19 +217,20 @@ export function PermissionsSheet({
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${locBadge.tone}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${locBadge.tone}`}
             >
+              <span className={`h-1.5 w-1.5 rounded-full ${locBadge.dot}`} />
               {locBadge.text}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-3 p-3.5">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-signal)]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]">
                 <Bell className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--text-ink)]">
+                <p className="text-[13px] font-semibold text-[var(--text-ink)]">
                   Push Notifications
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
@@ -230,19 +239,20 @@ export function PermissionsSheet({
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${notifBadge.tone}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${notifBadge.tone}`}
             >
+              <span className={`h-1.5 w-1.5 rounded-full ${notifBadge.dot}`} />
               {notifBadge.text}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-3 p-3.5">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-rose-500">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--sos-red-text)]">
                 <Volume2 className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--text-ink)]">
+                <p className="text-[13px] font-semibold text-[var(--text-ink)]">
                   SOS Ringtone &amp; Haptics
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
@@ -250,13 +260,12 @@ export function PermissionsSheet({
                 </p>
               </div>
             </div>
-            <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                audioReady
-                  ? "bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
-                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-              }`}
-            >
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-ink)]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  audioReady ? "bg-[var(--status-green)]" : "bg-[var(--text-muted)]"
+                }`}
+              />
               {audioReady ? "Unlocked" : "Ready"}
             </span>
           </div>
@@ -267,7 +276,7 @@ export function PermissionsSheet({
             type="button"
             disabled={busy}
             onClick={() => void handleGrantAll()}
-            className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-60"
+            className="btn-press flex w-full min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-60"
           >
             <CheckCircle2 className="h-4 w-4" />
             {busy ? "Requesting Permissions…" : "Allow All Permissions"}
@@ -275,7 +284,7 @@ export function PermissionsSheet({
           <button
             type="button"
             onClick={dismiss}
-            className="btn-press flex w-full min-h-[42px] items-center justify-center rounded-xl text-xs font-bold text-[var(--text-muted)]"
+            className="btn-press flex w-full min-h-[44px] items-center justify-center rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-ink)]"
           >
             Not now
           </button>

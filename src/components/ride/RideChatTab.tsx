@@ -167,7 +167,7 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
 
   if (!me) {
     return (
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-6 text-center text-xs text-[var(--text-muted)]">
+      <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
         Sign in to message the student driver or co-riders.
       </div>
     );
@@ -176,16 +176,16 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
   return (
     <div className="space-y-3">
       {isDriver && driverThreads.length > 0 && (
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {driverThreads.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setSelectedThreadId(t.id)}
-              className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-bold ${
+              className={`min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-semibold ${
                 effectiveTargetId === t.id
-                  ? "bg-[var(--text-ink)] text-[var(--bg-surface)]"
-                  : "bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]"
               }`}
             >
               {t.fullName.split(" ")[0]}
@@ -195,18 +195,18 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
       )}
 
       {!effectiveTargetId ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-6 text-center space-y-1.5">
-          <MessageSquare className="mx-auto h-5 w-5 text-[var(--text-muted)] opacity-60" />
-          <p className="text-xs font-bold text-[var(--text-ink)]">
+        <div className="space-y-1.5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center">
+          <MessageSquare className="mx-auto h-5 w-5 text-[var(--text-muted)]" />
+          <p className="text-[13px] font-semibold text-[var(--text-ink)]">
             No rider conversations yet
           </p>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             Chat opens as soon as a student requests a seat on your ride.
           </p>
         </div>
       ) : (
         <>
-          <div className="sheet-scroll max-h-[260px] space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+          <div className="sheet-scroll max-h-[260px] space-y-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
             {threadMessages.length === 0 ? (
               <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                 Say hi or confirm the exact pickup landmark.
@@ -220,9 +220,9 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
                     className={`flex flex-col ${mine ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                      className={`max-w-[82%] rounded-[16px] px-3.5 py-2 text-[13px] leading-relaxed ${
                         mine
-                          ? "bg-[var(--accent-signal)] text-white"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)]"
                           : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]"
                       } ${msg.optimistic ? "opacity-70" : ""}`}
                     >
@@ -239,7 +239,7 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
           </div>
 
           {chatError && (
-            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p className="text-xs font-semibold text-[var(--sos-red-text)]">
               {chatError}
             </p>
           )}
@@ -251,13 +251,13 @@ export function RideChatTab({ ride, me, active }: RideChatTabProps) {
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Message pickup gate or ETA…"
-              className="min-h-[46px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/75"
+              className="min-h-[46px] flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 text-base text-[var(--text-ink)] placeholder:text-[var(--text-muted)]"
             />
             <button
               type="submit"
               disabled={sending || !chatInput.trim()}
               aria-label="Send message"
-              className="btn-press flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl bg-[var(--accent-signal)] text-white disabled:opacity-45"
+              className="btn-press flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)] disabled:opacity-45"
             >
               <Send className="h-4 w-4" />
             </button>

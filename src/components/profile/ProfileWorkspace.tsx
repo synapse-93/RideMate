@@ -11,15 +11,12 @@ import {
   type FormEvent,
 } from "react";
 import {
-  BadgeCheck,
   Car,
-  Clock,
   ImagePlus,
   LogOut,
   Moon,
   Save,
   ShieldAlert,
-  Star,
   Sun,
   User,
 } from "lucide-react";
@@ -96,7 +93,7 @@ export function ProfileWorkspace() {
         setNotifPerm(notifState);
 
         if (!res.ok) {
-          setError("Sign in to manage your campus profile.");
+          setError("Sign in to manage your campus account.");
           return;
         }
         const data = (await res.json()) as { user: ProfileUser };
@@ -217,21 +214,21 @@ export function ProfileWorkspace() {
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-24 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
-        <div className="h-56 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+        <div className="h-24 animate-pulse rounded-[16px] bg-[var(--bg-surface)]" />
+        <div className="h-56 animate-pulse rounded-[16px] bg-[var(--bg-surface)]" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center space-y-3">
-        <p className="text-sm font-bold text-[var(--text-ink)]">
+      <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+        <p className="text-sm font-semibold text-[var(--text-ink)]">
           {error ?? "Not signed in."}
         </p>
         <Link
           href="/login?next=/profile"
-          className="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--accent-signal)] px-5 text-xs font-bold text-white"
+          className="btn-press inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--primary)] px-6 text-xs font-semibold text-[var(--on-primary)]"
         >
           Sign in to continue
         </Link>
@@ -243,30 +240,29 @@ export function ProfileWorkspace() {
 
   return (
     <div className="space-y-4">
-      {/* Compact Digital Campus Pass Header */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      {/* Compact Monochrome Account Card */}
+      <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--text-ink)] text-base font-extrabold text-[var(--bg-surface)]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[15px] font-bold text-[var(--on-primary)]">
             {getInitials(user.fullName)}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="truncate text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)]">
                 {user.fullName}
               </h1>
               {user.idVerificationStatus === "APPROVED" && (
-                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--verified-green)]" />
-              )}
-              {user.idVerificationStatus === "PENDING" && (
-                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-ink)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-green)]" />
+                  Verified
+                </span>
               )}
             </div>
             <p className="flex items-center gap-1.5 truncate text-xs text-[var(--text-muted)]">
               <span className="font-mono">@{user.username ?? "student"}</span>
               <span>·</span>
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-              <span>
-                {user.totalRatings > 0 ? user.avgRating.toFixed(1) : "New"}
+              <span className="font-mono tabular-nums">
+                ★ {user.totalRatings > 0 ? user.avgRating.toFixed(1) : "New"}
               </span>
             </p>
           </div>
@@ -279,10 +275,10 @@ export function ProfileWorkspace() {
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
             aria-label="Toggle theme"
-            className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+            className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
           >
             {resolvedTheme === "dark" ? (
-              <Sun className="h-4 w-4 text-amber-400" />
+              <Sun className="h-4 w-4" />
             ) : (
               <Moon className="h-4 w-4" />
             )}
@@ -291,15 +287,15 @@ export function ProfileWorkspace() {
             type="button"
             onClick={() => void handleLogout()}
             aria-label="Sign out"
-            className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-rose-500"
+            className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--sos-red-text)]"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1">
+      {/* Monochrome Pill Segmented Tabs */}
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
         {(
           [
             { id: "ACCOUNT", label: "Identity", icon: User },
@@ -317,10 +313,10 @@ export function ProfileWorkspace() {
                 void hapticImpact("light");
                 setTab(item.id);
               }}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
                 active
-                  ? "bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-2xs"
-                  : "text-[var(--text-muted)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-ink)]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -331,21 +327,22 @@ export function ProfileWorkspace() {
       </div>
 
       {message && (
-        <div className="rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 px-3.5 py-2.5 text-xs font-semibold text-[var(--verified-green)]">
+        <div className="flex items-center gap-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-ink)]">
+          <span className="h-2 w-2 rounded-full bg-[var(--status-green)] shrink-0" />
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
+        <div className="rounded-[12px] border border-[var(--sos-red)]/35 bg-[var(--sos-red-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--sos-red-text)]">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-4">
         {tab === "ACCOUNT" && (
-          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-ink)]">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Full name
               </label>
               <input
@@ -353,12 +350,12 @@ export function ProfileWorkspace() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-base text-[var(--text-ink)]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-ink)]">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Peer @username (for SOS alerts)
               </label>
               <input
@@ -366,12 +363,12 @@ export function ProfileWorkspace() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. aarav_rvce"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 font-mono text-base text-[var(--text-ink)]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-ink)]">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 College ID / USN
               </label>
               <input
@@ -379,12 +376,12 @@ export function ProfileWorkspace() {
                 value={collegeIdNumber}
                 onChange={(e) => setCollegeIdNumber(e.target.value)}
                 placeholder="e.g. 1RV23CS042"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 font-mono text-base text-[var(--text-ink)]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-ink)]">
+              <label className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Phone number
               </label>
               <input
@@ -392,15 +389,15 @@ export function ProfileWorkspace() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98xxxxxxxx"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+                className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-base text-[var(--text-ink)]"
               />
-              <label className="flex min-h-[40px] cursor-pointer items-center justify-between pt-1 text-xs text-[var(--text-muted)]">
+              <label className="flex min-h-[44px] cursor-pointer items-center justify-between pt-1 text-[12px] text-[var(--text-muted)]">
                 <span>Share phone with accepted co-riders</span>
                 <input
                   type="checkbox"
                   checked={showPhonePrivacy}
                   onChange={(e) => setShowPhonePrivacy(e.target.checked)}
-                  className="h-5 w-5 accent-[var(--accent-signal)]"
+                  className="h-5 w-5 accent-[var(--primary)]"
                 />
               </label>
             </div>
@@ -408,10 +405,10 @@ export function ProfileWorkspace() {
             {/* EROFS-safe Base64 College ID Verification Upload */}
             <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--text-ink)]">
+                <span className="font-semibold text-[var(--text-ink)]">
                   College ID Card
                 </span>
-                <span className="font-mono text-[11px] font-bold uppercase text-[var(--text-muted)]">
+                <span className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
                   {user.idVerificationStatus}
                 </span>
               </div>
@@ -425,9 +422,9 @@ export function ProfileWorkspace() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="btn-press flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-ink)]"
+                className="btn-press flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-ink)]"
               >
-                <ImagePlus className="h-4 w-4 text-[var(--accent-signal)]" />
+                <ImagePlus className="h-4 w-4 text-[var(--primary)]" />
                 {selectedFileMeta
                   ? `${selectedFileMeta.name} (${selectedFileMeta.sizeKb} KB)`
                   : "Upload College ID Photo (≤ 500 KB)"}
@@ -437,7 +434,7 @@ export function ProfileWorkspace() {
                 <img
                   src={previewImage}
                   alt="Uploaded College ID preview"
-                  className="h-32 w-full rounded-xl border border-[var(--border-subtle)] object-cover"
+                  className="h-32 w-full rounded-[12px] border border-[var(--border-subtle)] object-cover"
                 />
               )}
             </div>
@@ -459,7 +456,7 @@ export function ProfileWorkspace() {
         )}
 
         {tab === "VEHICLE" && (
-          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
@@ -472,10 +469,10 @@ export function ProfileWorkspace() {
                   key={opt.id}
                   type="button"
                   onClick={() => setVehicleType(opt.id)}
-                  className={`min-h-[44px] rounded-xl text-xs font-bold ${
+                  className={`min-h-[44px] rounded-full text-xs font-semibold ${
                     vehicleType === opt.id
-                      ? "bg-[var(--text-ink)] text-[var(--bg-surface)]"
-                      : "bg-[var(--bg-canvas)] text-[var(--text-ink)]"
+                      ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                      : "border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
                   }`}
                 >
                   {opt.label}
@@ -490,14 +487,14 @@ export function ProfileWorkspace() {
                   value={vehicleModel}
                   onChange={(e) => setVehicleModel(e.target.value)}
                   placeholder="Model (e.g., Honda Activa 6G / Swift)"
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-base text-[var(--text-ink)]"
                 />
                 <input
                   type="text"
                   value={vehiclePlate}
                   onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
-                  placeholder="Plate (e.g., KA-05-MN-4821)"
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-base text-[var(--text-ink)]"
+                  placeholder="Plate (e.g., KA 05 MN 4182)"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 font-mono text-base text-[var(--text-ink)]"
                 />
               </>
             )}
@@ -507,7 +504,7 @@ export function ProfileWorkspace() {
         <button
           type="submit"
           disabled={saving}
-          className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-60"
+          className="btn-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--primary)] text-[14px] font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-60"
         >
           <Save className="h-4 w-4" />
           {saving ? "Saving…" : "Save Changes"}

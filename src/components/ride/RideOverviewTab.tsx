@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
-  BadgeCheck,
-  Car,
   Check,
   CheckCircle2,
   Navigation,
@@ -20,7 +18,7 @@ import {
 } from "@/components/map/LocationAutocomplete";
 import type { RideDetail } from "@/components/ride/types";
 import { formatInr } from "@/lib/cost";
-import { deriveBoardingPin, getInitials, shortPlace } from "@/lib/format";
+import { shortPlace } from "@/lib/format";
 import { hapticImpact, hapticNotify } from "@/lib/hapticsClient";
 import type { CurrentUser } from "@/lib/useCurrentUser";
 
@@ -63,7 +61,6 @@ export function RideOverviewTab({
     : null;
   const acceptedRequests = ride.requests.filter((r) => r.status === "ACCEPTED");
   const pendingRequests = ride.requests.filter((r) => r.status === "PENDING");
-  const boardingPin = deriveBoardingPin(ride.id);
 
   const canReview =
     Boolean(me) &&
@@ -188,71 +185,20 @@ export function RideOverviewTab({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Driver Trust Row */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--text-ink)] text-xs font-extrabold text-[var(--bg-surface)]">
-            {getInitials(ride.driver.fullName)}
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-extrabold text-[var(--text-ink)]">
-                {ride.driver.fullName}
-              </p>
-              {ride.driver.idVerificationStatus === "APPROVED" && (
-                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--verified-green)]" />
-              )}
-            </div>
-            <p className="flex items-center gap-1.5 truncate text-[11px] text-[var(--text-muted)]">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-              <span>
-                {ride.driver.totalRatings > 0
-                  ? `${ride.driver.avgRating.toFixed(1)} (${ride.driver.totalRatings})`
-                  : "New driver"}
-              </span>
-              {ride.driver.vehicleModel && (
-                <>
-                  <span>·</span>
-                  <Car className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{ride.driver.vehicleModel}</span>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {ride.driver.phone && (
-            <a
-              href={`tel:${ride.driver.phone}`}
-              aria-label="Call student driver"
-              className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
-            >
-              <Phone className="h-4 w-4" />
-            </a>
-          )}
-          <span className="rounded-full bg-[var(--accent-signal)]/12 px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums text-[var(--accent-signal)]">
-            {formatInr(ride.costPerSeatInr)}/seat
-          </span>
-        </div>
-      </div>
-
-      {/* Compact Corridor + Meta Row */}
-      <div className="space-y-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3 text-xs">
+    <div className="space-y-3">
+      {/* Route Summary Row */}
+      <div className="space-y-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-bold text-[var(--text-ink)]">
+          <span className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
             {shortPlace(ride.originLabel)} → {shortPlace(ride.destLabel)}
           </span>
-          {ride.womenOnly && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/12 px-2 py-0.5 text-[10px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
-              <Shield className="h-3 w-3" />
-              Women-Only
-            </span>
-          )}
+          <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-[var(--text-ink)]">
+            {formatInr(ride.costPerSeatInr)} · {ride.distanceKm.toFixed(1)} km
+          </span>
         </div>
-        <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-          <span>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <span className="font-mono tabular-nums">
             {new Date(ride.departureTime).toLocaleString("en-IN", {
               day: "numeric",
               month: "short",
@@ -260,44 +206,42 @@ export function RideOverviewTab({
               minute: "2-digit",
             })}
           </span>
-          <span>
-            {ride.distanceKm.toFixed(1)} km · {ride.seatsAvailable}/
-            {ride.seatsTotal} seats
-          </span>
+          <div className="flex items-center gap-2">
+            {ride.womenOnly && (
+              <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--primary)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-ink)]">
+                <Shield className="h-3 w-3" />
+                Women-Only
+              </span>
+            )}
+            {ride.driver.phone && (
+              <a
+                href={`tel:${ride.driver.phone}`}
+                aria-label="Call student driver"
+                className="btn-press inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
+              >
+                <Phone className="h-3 w-3" />
+                Call
+              </a>
+            )}
+          </div>
         </div>
+
         {ride.notes && (
-          <p className="pt-1 text-[11px] text-[var(--text-muted)]">
-            Note: {ride.notes}
+          <p className="border-t border-[var(--border-subtle)] pt-2 text-[12px] text-[var(--text-muted)]">
+            Pickup note: {ride.notes}
           </p>
         )}
       </div>
 
-      {/* Boarding PIN (visible to driver & accepted riders) */}
-      {(isDriver || myRequest?.status === "ACCEPTED") && (
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3.5 py-2.5">
-          <div>
-            <p className="text-[11px] font-bold text-[var(--text-muted)]">
-              Boarding verification PIN
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Match at pickup before starting
-            </p>
-          </div>
-          <span className="rounded-xl bg-[var(--text-ink)] px-3 py-1.5 font-mono text-base font-extrabold tracking-[0.2em] text-[var(--bg-surface)]">
-            {boardingPin}
-          </span>
-        </div>
-      )}
-
       {/* Simulated Live Route Tracker (Explicit Demo Simulation disclosure) */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+      <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <Navigation className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-            <span className="text-xs font-extrabold text-[var(--text-ink)]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Navigation className="h-3.5 w-3.5 text-[var(--primary)]" />
+            <span className="text-[12px] font-semibold text-[var(--text-ink)]">
               Live GPS Preview
             </span>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
               Demo Simulation
             </span>
           </div>
@@ -309,7 +253,7 @@ export function RideOverviewTab({
           <button
             type="button"
             onClick={onToggleSim}
-            className="btn-press inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[var(--text-ink)] px-3 text-xs font-bold text-[var(--bg-surface)]"
+            className="btn-press inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--on-primary)]"
           >
             <Play className="h-3 w-3" />
             {simPlaying ? "Pause" : "Track"}
@@ -318,7 +262,7 @@ export function RideOverviewTab({
             <button
               type="button"
               onClick={onResetSim}
-              className="btn-press min-h-[38px] rounded-xl border border-[var(--border-subtle)] px-2.5 text-xs font-bold text-[var(--text-muted)]"
+              className="btn-press min-h-[38px] rounded-full border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-muted)]"
             >
               Reset
             </button>
@@ -336,7 +280,7 @@ export function RideOverviewTab({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void handleStatusTransition("IN_PROGRESS")}
-                  className="btn-press min-h-[46px] rounded-xl bg-[var(--accent-signal)] text-xs font-extrabold text-white"
+                  className="btn-press min-h-[48px] rounded-full bg-[var(--primary)] text-[13px] font-semibold text-[var(--on-primary)] hover:opacity-90"
                 >
                   Start Trip
                 </button>
@@ -346,7 +290,7 @@ export function RideOverviewTab({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void handleStatusTransition("COMPLETED")}
-                  className="btn-press min-h-[46px] rounded-xl bg-[var(--verified-green)] text-xs font-extrabold text-white"
+                  className="btn-press min-h-[48px] rounded-full bg-[var(--primary)] text-[13px] font-semibold text-[var(--on-primary)] hover:opacity-90"
                 >
                   Complete Trip
                 </button>
@@ -355,27 +299,26 @@ export function RideOverviewTab({
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void handleStatusTransition("CANCELLED")}
-                className="btn-press min-h-[46px] rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-extrabold text-rose-700 dark:text-rose-300"
+                className="btn-press min-h-[48px] rounded-full border border-[var(--sos-red)]/40 bg-[var(--sos-red-soft)] text-[13px] font-semibold text-[var(--sos-red-text)]"
               >
                 Cancel Ride
               </button>
             </div>
           )}
 
-          {/* Pending & Accepted Seat Requests */}
           {(pendingRequests.length > 0 || acceptedRequests.length > 0) && (
             <div className="space-y-2">
-              <p className="text-xs font-extrabold text-[var(--text-ink)]">
+              <p className="text-[12px] font-semibold text-[var(--text-muted)]">
                 Co-riders ({acceptedRequests.length} confirmed ·{" "}
                 {pendingRequests.length} pending)
               </p>
               {[...pendingRequests, ...acceptedRequests].map((req) => (
                 <div
                   key={req.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3"
+                  className="flex items-center justify-between gap-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-extrabold text-[var(--text-ink)]">
+                    <p className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
                       {req.passenger.fullName}
                     </p>
                     <p className="truncate text-[11px] text-[var(--text-muted)]">
@@ -390,7 +333,7 @@ export function RideOverviewTab({
                         onClick={() =>
                           void handleRequestAction(req.id, "ACCEPT")
                         }
-                        className="btn-press flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--verified-green)] text-white"
+                        className="btn-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)]"
                         aria-label={`Accept ${req.passenger.fullName}`}
                       >
                         <Check className="h-4 w-4" />
@@ -401,7 +344,7 @@ export function RideOverviewTab({
                         onClick={() =>
                           void handleRequestAction(req.id, "REJECT")
                         }
-                        className="btn-press flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                        className="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--sos-red-text)]"
                         aria-label={`Reject ${req.passenger.fullName}`}
                       >
                         <X className="h-4 w-4" />
@@ -414,12 +357,15 @@ export function RideOverviewTab({
                       onClick={() =>
                         void handleRequestAction(req.id, "TOGGLE_PAYMENT")
                       }
-                      className={`btn-press min-h-[36px] shrink-0 rounded-full px-3 text-[11px] font-bold ${
+                      className={`btn-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold ${
                         req.paymentStatus === "SIMULATED_PAID"
-                          ? "bg-[var(--verified-green)]/12 text-[var(--verified-green)]"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                          ? "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+                          : "border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]"
                       }`}
                     >
+                      {req.paymentStatus === "SIMULATED_PAID" && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-green)]" />
+                      )}
                       {req.paymentStatus === "SIMULATED_PAID"
                         ? "Settled (Demo)"
                         : "Mark Settled"}
@@ -438,21 +384,28 @@ export function RideOverviewTab({
           {!me ? (
             <Link
               href={`/login?next=/rides/${ride.id}`}
-              className="btn-press flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white"
+              className="btn-press flex min-h-[48px] w-full items-center justify-center rounded-full bg-[var(--primary)] text-[14px] font-semibold text-[var(--on-primary)]"
             >
               Sign in to request a seat
             </Link>
           ) : myRequest ? (
-            <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+            <div className="space-y-2.5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--text-ink)]">
-                  Your seat: {myRequest.status}
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-ink)]">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      myRequest.status === "ACCEPTED"
+                        ? "bg-[var(--status-green)]"
+                        : "bg-[var(--primary)]"
+                    }`}
+                  />
+                  Seat: {myRequest.status}
                 </span>
-                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
                   Payment: Demo Simulation
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[12px] text-[var(--text-muted)]">
                 Pickup: {myRequest.pickupLabel}
               </p>
               <div className="flex items-center gap-2">
@@ -463,7 +416,7 @@ export function RideOverviewTab({
                     onClick={() =>
                       void handleRequestAction(myRequest.id, "TOGGLE_PAYMENT")
                     }
-                    className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--verified-green)] text-xs font-extrabold text-white"
+                    className="btn-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     {myRequest.paymentStatus === "SIMULATED_PAID"
@@ -479,7 +432,7 @@ export function RideOverviewTab({
                     onClick={() =>
                       void handleRequestAction(myRequest.id, "CANCEL")
                     }
-                    className="btn-press min-h-[44px] rounded-xl border border-rose-500/35 px-3.5 text-xs font-bold text-rose-600 dark:text-rose-300"
+                    className="btn-press min-h-[44px] rounded-full border border-[var(--sos-red)]/40 bg-[var(--sos-red-soft)] px-4 text-xs font-semibold text-[var(--sos-red-text)]"
                   >
                     Cancel
                   </button>
@@ -493,14 +446,14 @@ export function RideOverviewTab({
                 placeholder="Use GPS or tap map to set pickup"
                 value={pickup}
                 onChange={onPickupChange}
-                dotColor="green"
+                dotColor="circle"
                 allowCurrentLocation
                 compact
               />
               <button
                 type="submit"
                 disabled={requesting || !pickup}
-                className="btn-press flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-[var(--accent-signal)] text-sm font-extrabold text-white active:bg-[var(--accent-signal-hover)] disabled:opacity-45"
+                className="btn-press flex min-h-[48px] w-full items-center justify-center rounded-full bg-[var(--primary)] text-[14px] font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-45"
               >
                 {requesting
                   ? "Sending request…"
@@ -508,7 +461,7 @@ export function RideOverviewTab({
               </button>
             </form>
           ) : (
-            <p className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 text-center text-xs font-semibold text-[var(--text-muted)]">
+            <p className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 text-center text-xs font-medium text-[var(--text-muted)]">
               This ride is currently {ride.status.toLowerCase()} with{" "}
               {ride.seatsAvailable} seats available.
             </p>
@@ -520,9 +473,9 @@ export function RideOverviewTab({
       {canReview && reviewTargetId && !alreadyReviewed && (
         <form
           onSubmit={handleSubmitReview}
-          className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+          className="space-y-2.5 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5"
         >
-          <p className="text-xs font-extrabold text-[var(--text-ink)]">
+          <p className="text-[12px] font-semibold text-[var(--text-ink)]">
             Rate your campus co-rider
           </p>
           <div className="flex items-center gap-1.5">
@@ -532,12 +485,12 @@ export function RideOverviewTab({
                 type="button"
                 onClick={() => setReviewRating(star)}
                 aria-label={`${star} stars`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-surface)]"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
               >
                 <Star
-                  className={`h-5 w-5 ${
+                  className={`h-4 w-4 ${
                     star <= reviewRating
-                      ? "fill-amber-400 text-amber-400"
+                      ? "fill-[var(--primary)] text-[var(--primary)]"
                       : "text-[var(--text-muted)]"
                   }`}
                 />
@@ -550,12 +503,12 @@ export function RideOverviewTab({
             value={reviewComment}
             onChange={(e) => setReviewComment(e.target.value)}
             placeholder="Quick note (punctual, smooth drive…)"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
+            className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
           />
           <button
             type="submit"
             disabled={submittingReview}
-            className="btn-press min-h-[44px] w-full rounded-xl bg-[var(--text-ink)] text-xs font-extrabold text-[var(--bg-surface)]"
+            className="btn-press min-h-[44px] w-full rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
           >
             {submittingReview ? "Saving…" : "Submit Rating"}
           </button>

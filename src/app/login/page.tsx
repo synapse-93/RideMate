@@ -59,7 +59,10 @@ function LoginFormContent() {
   const [demoOtpBanner, setDemoOtpBanner] = useState<string | null>(null);
   const [otpInput, setOtpInput] = useState("");
 
-  async function performLogin(loginEmail: string, loginPass: string): Promise<void> {
+  async function performLogin(
+    loginEmail: string,
+    loginPass: string
+  ): Promise<void> {
     setError(null);
     setLoading(true);
     try {
@@ -128,23 +131,21 @@ function LoginFormContent() {
   }
 
   return (
-    <div className="space-y-5 animate-fade-up">
-      {/* 1-Tap Tester Accounts (First-class clarity for testing multi-user flows & SOS) */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-extrabold flex items-center gap-1.5">
-              <KeyRound className="h-3.5 w-3.5 text-[var(--accent-signal)]" />
-              One-Tap Tester Sign-In
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Tap any role to jump straight in (test SOS between @aarav &amp;
-              @ananya).
-            </p>
-          </div>
+    <div className="animate-fade-up space-y-5">
+      {/* 1-Tap Tester Accounts */}
+      <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--text-ink)]">
+            <KeyRound className="h-4 w-4 text-[var(--primary)]" />
+            One-Tap Tester Sign-In
+          </p>
+          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+            Tap any student role to jump right in (test SOS between @aarav &amp;
+            @ananya).
+          </p>
         </div>
 
-        <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] overflow-hidden">
+        <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[12px] border border-[var(--border-subtle)]">
           {DEMO_ACCOUNTS.map((acc) => (
             <button
               key={acc.email}
@@ -156,16 +157,16 @@ function LoginFormContent() {
                 setPendingOtpEmail(null);
                 void performLogin(acc.email, "Password123!");
               }}
-              className="btn-press flex w-full min-h-[52px] items-center justify-between gap-2 bg-[var(--bg-surface)] px-3.5 py-2.5 text-left active:bg-[var(--bg-subtle)] disabled:opacity-60"
+              className="btn-press flex min-h-[52px] w-full items-center justify-between gap-2 bg-[var(--bg-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--bg-subtle)] disabled:opacity-60"
             >
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--text-ink)] flex items-center gap-1.5">
+                <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-ink)]">
                   <span>{acc.name}</span>
-                  <span className="font-mono text-[11px] text-[var(--accent-signal)]">
+                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
                     {acc.handle}
                   </span>
                 </p>
-                <p className="text-[11px] text-[var(--text-muted)] truncate">
+                <p className="truncate text-[11px] text-[var(--text-muted)]">
                   {acc.note}
                 </p>
               </div>
@@ -176,16 +177,16 @@ function LoginFormContent() {
       </div>
 
       {/* Standard College Email Sign-In */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
+      <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="space-y-0.5">
-          <h1 className="text-base font-extrabold tracking-[-0.02em]">
+          <h1 className="text-[20px] font-bold tracking-[-0.015em] text-[var(--text-ink)]">
             Sign in with college email
           </h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-[13px] text-[var(--text-muted)]">
             Or{" "}
             <Link
               href="/register"
-              className="font-bold text-[var(--accent-signal)] underline"
+              className="font-semibold text-[var(--text-ink)] underline"
             >
               create a new student account
             </Link>
@@ -194,8 +195,8 @@ function LoginFormContent() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2 rounded-[12px] border border-[var(--sos-red)]/35 bg-[var(--sos-red-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sos-red-text)]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -203,9 +204,9 @@ function LoginFormContent() {
         {pendingOtpEmail ? (
           <form onSubmit={handleVerifyOtp} className="space-y-3.5">
             {demoOtpBanner && (
-              <div className="rounded-xl border border-[var(--verified-green)]/30 bg-[var(--verified-green)]/10 p-3 text-xs text-[var(--verified-green)]">
-                <p className="font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" />
+              <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-ink)]">
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--status-green)]" />
                   6-digit code:{" "}
                   <strong className="font-mono text-sm tracking-widest">
                     {demoOtpBanner}
@@ -222,12 +223,12 @@ function LoginFormContent() {
               value={otpInput}
               onChange={(e) => setOtpInput(e.target.value)}
               placeholder="123456"
-              className="w-full min-h-[48px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-[var(--accent-signal)]"
+              className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-[var(--primary)]"
             />
             <button
               type="submit"
               disabled={loading}
-              className="btn-press w-full min-h-[48px] rounded-xl bg-[var(--accent-signal)] px-4 text-sm font-bold text-white disabled:opacity-50"
+              className="btn-press min-h-[48px] w-full rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] disabled:opacity-50"
             >
               {loading ? "Verifying…" : "Verify & Sign In"}
             </button>
@@ -243,7 +244,7 @@ function LoginFormContent() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@rvce.edu.in"
-              className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+              className="min-h-[46px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
             />
             <input
               type="password"
@@ -252,12 +253,12 @@ function LoginFormContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
-              className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3.5 py-2 text-base outline-none focus:border-[var(--accent-signal)] focus:bg-[var(--bg-surface)]"
+              className="min-h-[46px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
             />
             <button
               type="submit"
               disabled={loading}
-              className="btn-press flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[var(--text-ink)] px-4 text-sm font-bold text-[var(--bg-surface)] disabled:opacity-50"
+              className="btn-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] hover:opacity-90 disabled:opacity-50"
             >
               <LogIn className="h-4 w-4" />
               {loading ? "Signing in…" : "Sign In"}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Car, ChevronRight, Shield, Star } from "lucide-react";
+import { Shield } from "lucide-react";
 import { formatInr } from "@/lib/cost";
 import { getInitials, shortPlace } from "@/lib/format";
 
@@ -61,74 +61,97 @@ function formatShortTime(iso: string): string {
   });
 }
 
+function inferCampusLabel(originLabel: string, destLabel: string): string {
+  const combined = `${originLabel} ${destLabel}`.toUpperCase();
+  if (combined.includes("RVCE")) return "RVCE";
+  if (combined.includes("PESU") || combined.includes("PES UNIVERSITY"))
+    return "PESU";
+  if (combined.includes("BMSCE") || combined.includes("BMS COLLEGE"))
+    return "BMSCE";
+  return "Campus";
+}
+
 export function RideMatchCard({ item }: { item: MatchedRideItem }) {
   const { ride } = item;
   const verified = ride.driver.idVerificationStatus === "APPROVED";
-  const ratingText =
-    ride.driver.totalRatings > 0 ? ride.driver.avgRating.toFixed(1) : "New";
+  const campus = inferCampusLabel(ride.originLabel, ride.destLabel);
 
   return (
     <Link
       href={`/rides/${ride.id}`}
-      className="card-lift block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3.5"
+      className="card-lift flex w-full flex-col gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left"
     >
-      {/* Line 1: Driver + Verified + Rating | Price */}
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-xs font-extrabold text-[var(--text-ink)]">
+      {/* Row 1: Avatar, Name, Verified College Badge, Solid Black Price Pill */}
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[14px] font-bold ${
+              ride.womenOnly
+                ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                : "border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+            }`}
+          >
             {getInitials(ride.driver.fullName)}
           </span>
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-extrabold text-[var(--text-ink)]">
+          <div className="min-w-0 flex flex-wrap items-center gap-2">
+            <span className="truncate text-[15px] font-semibold tracking-[-0.005em] text-[var(--text-ink)]">
               {ride.driver.fullName}
             </span>
             {verified && (
-              <BadgeCheck
-                aria-label="Verified student"
-                className="h-4 w-4 shrink-0 text-[var(--verified-green)]"
-              />
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold tracking-[0.02em] text-[var(--text-ink)]">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-green)]"
+                  aria-hidden="true"
+                />
+                <span>{campus} · Verified</span>
+              </span>
             )}
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--text-muted)]">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-              {ratingText}
-            </span>
           </div>
         </div>
 
-        <span className="shrink-0 rounded-full bg-[var(--accent-signal)]/12 px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums text-[var(--accent-signal)]">
-          {formatInr(ride.costPerSeatInr)}/seat
+        <span className="shrink-0 rounded-full bg-[var(--primary)] px-3 py-1 font-mono text-[14px] font-semibold tabular-nums text-[var(--on-primary)]">
+          {formatInr(ride.costPerSeatInr)} / seat
         </span>
       </div>
 
-      {/* Line 2: Route + Time & Distance */}
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-        <p className="truncate font-semibold text-[var(--text-ink)]">
+      {/* Row 2: Clean Route Timeline */}
+      <div className="flex items-center gap-1.5 text-[var(--text-ink)]">
+        <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums text-[var(--text-ink)]">
+          {formatShortTime(ride.departureTime)}
+        </span>
+        <span className="text-[var(--text-muted)]" aria-hidden="true">
+          ·
+        </span>
+        <span className="truncate text-[13px] font-medium text-[var(--text-ink)]">
           {shortPlace(ride.originLabel)} → {shortPlace(ride.destLabel)}
-        </p>
-        <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
-          {formatShortTime(ride.departureTime)} · {ride.distanceKm.toFixed(1)} km
+        </span>
+        <span className="text-[var(--text-muted)]" aria-hidden="true">
+          ·
+        </span>
+        <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums text-[var(--text-muted)]">
+          {ride.distanceKm.toFixed(1)} km
         </span>
       </div>
 
-      {/* Line 3: Seats + Vehicle + Women-only */}
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="font-bold text-[var(--text-ink)]">
-            {ride.seatsAvailable} seat{ride.seatsAvailable === 1 ? "" : "s"} left
+      {/* Row 3: Subtle Metadata Chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-[8px] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+          {ride.seatsAvailable} seat{ride.seatsAvailable === 1 ? "" : "s"} left
+        </span>
+        <span className="rounded-[8px] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-semibold tracking-[0.02em] text-[var(--text-muted)]">
+          {formatVehicleTag(ride.driver.vehicleModel, ride.driver.vehicleType)}
+        </span>
+        {ride.driver.totalRatings > 0 && (
+          <span className="rounded-[8px] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+            ★ {ride.driver.avgRating.toFixed(1)}
           </span>
-          <span>·</span>
-          <span className="inline-flex items-center gap-1 truncate">
-            <Car className="h-3.5 w-3.5 shrink-0" />
-            {formatVehicleTag(ride.driver.vehicleModel, ride.driver.vehicleType)}
+        )}
+        {ride.womenOnly && (
+          <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--primary)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold tracking-[0.02em] text-[var(--text-ink)]">
+            <Shield className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />
+            <span>Women-Only</span>
           </span>
-          {ride.womenOnly && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-fuchsia-500/12 px-2 py-0.5 text-[10px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
-              <Shield className="h-2.5 w-2.5" />
-              Women-only
-            </span>
-          )}
-        </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+        )}
       </div>
     </Link>
   );

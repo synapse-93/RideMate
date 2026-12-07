@@ -3,35 +3,56 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
-   Midnight Transit Color System
-   Porcelain White / Deep Midnight Navy + Electric Cobalt + Emerald Trust
+   RideMate Design System — Apple-Inspired Monochrome Black & White
+   Pure monochrome surfaces & ink with 3 strict semantic signals:
+   - iOS Blue (#007AFF): Live GPS location dot & accuracy ring only
+   - iOS Red (#FF3B30): Emergency SOS buttons & safety alerts only
+   - Status Green (#34C759): Tiny status dots on Live GPS & Verified indicators
    ============================================================================ */
 
 :root {
-  --bg-canvas: #F8FAFC;
-  --bg-desk: #E2E8F0;
+  --primary: #000000;
+  --on-primary: #FFFFFF;
+  --bg-canvas: #F5F5F7;
+  --bg-desk: #E5E5EA;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F5F9;
-  --border-subtle: #E2E8F0;
-  --text-ink: #0B1220;
-  --text-muted: #475569;
-  --accent-signal: #2563EB;
-  --accent-signal-hover: #1D4ED8;
-  --verified-green: #059669;
+  --bg-subtle: #F5F5F7;
+  --border-subtle: #E5E5EA;
+  --text-ink: #000000;
+  --text-muted: #6E6E73;
+  --accent-signal: #000000;
+  --accent-signal-hover: #1C1C1E;
+  --gps-blue: #007AFF;
+  --gps-blue-ring: #E5F1FF;
+  --verified-green: #34C759;
+  --status-green: #34C759;
+  --sos-red: #FF3B30;
+  --sos-red-soft: #FFF1F0;
+  --sos-red-text: #C91C14;
+  --on-sos: #000000;
   color-scheme: light;
 }
 
 .dark {
-  --bg-canvas: #0B1220;
-  --bg-desk: #050914;
-  --bg-surface: #111A2E;
-  --bg-subtle: #18233C;
-  --border-subtle: #24324F;
-  --text-ink: #F8FAFC;
-  --text-muted: #94A3B8;
-  --accent-signal: #3B82F6;
-  --accent-signal-hover: #2563EB;
-  --verified-green: #10B981;
+  --primary: #FFFFFF;
+  --on-primary: #000000;
+  --bg-canvas: #000000;
+  --bg-desk: #09090B;
+  --bg-surface: #1C1C1E;
+  --bg-subtle: #2C2C2E;
+  --border-subtle: #38383A;
+  --text-ink: #FFFFFF;
+  --text-muted: #98989D;
+  --accent-signal: #FFFFFF;
+  --accent-signal-hover: #E5E5EA;
+  --gps-blue: #0A84FF;
+  --gps-blue-ring: rgba(10, 132, 255, 0.24);
+  --verified-green: #30D158;
+  --status-green: #30D158;
+  --sos-red: #FF453A;
+  --sos-red-soft: rgba(255, 69, 58, 0.16);
+  --sos-red-text: #FF6961;
+  --on-sos: #000000;
   color-scheme: dark;
 }
 
@@ -57,18 +78,14 @@
     overscroll-behavior-y: none;
   }
 
-  /* Ambient desk backdrop outside the 430px phone frame on wide screens */
+  /* Subtle frame backdrop outside the 430px phone frame on wide screens */
   @media (min-width: 480px) {
     body {
       background-color: var(--bg-desk);
-      background-image: radial-gradient(rgba(11, 18, 32, 0.06) 1px, transparent 1px);
-      background-size: 20px 20px;
     }
 
     .dark body {
       background-color: var(--bg-desk);
-      background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-      background-size: 20px 20px;
     }
   }
 
@@ -77,7 +94,7 @@
   select,
   textarea {
     font-size: 16px;
-    caret-color: var(--accent-signal);
+    caret-color: var(--primary);
   }
 
   button,
@@ -95,12 +112,17 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-signal);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
 
   ::selection {
-    background-color: rgba(37, 99, 235, 0.22);
+    background-color: rgba(0, 0, 0, 0.12);
+    color: var(--text-ink);
+  }
+
+  .dark ::selection {
+    background-color: rgba(255, 255, 255, 0.22);
     color: var(--text-ink);
   }
 }
@@ -126,6 +148,24 @@
   overscroll-behavior: contain;
 }
 
+/* Live GPS pulsing accuracy ring (iOS Blue) */
+@keyframes gpsPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.2;
+  }
+}
+
+.gps-pulse {
+  animation: gpsPulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @keyframes sosRadarRing {
   0% {
     transform: scale(0.72);
@@ -138,7 +178,7 @@
 }
 
 .sos-radar-ring {
-  animation: sosRadarRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: sosRadarRing 2.1s cubic-bezier(0.2, 0, 0, 1) infinite;
   will-change: transform, opacity;
 }
 
@@ -166,7 +206,7 @@
 
 @keyframes pillSettle {
   0% {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
   100% {
     transform: scale(1);
@@ -189,48 +229,44 @@
 
 .animate-fade-up,
 .card-enter {
-  animation: fadeUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeUp 160ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .sheet-enter {
-  animation: sheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: sheetSlideUp 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .pill-settle {
-  animation: pillSettle 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pillSettle 120ms ease-out both;
 }
 
 .card-lift {
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 140ms ease-out,
-    box-shadow 140ms ease-out;
+  transition: transform 120ms ease-out,
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
 }
 
 .card-lift:active {
-  transform: scale(0.985);
+  transform: scale(0.99);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .card-lift:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 10px 24px -14px rgba(11, 18, 32, 0.16);
-  }
-
-  .dark .card-lift:hover {
-    box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.55);
+    background-color: var(--bg-subtle);
   }
 }
 
 .confetti-particle {
-  animation: confettiPop 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: confettiPop 1.15s cubic-bezier(0.2, 0, 0, 1) forwards;
   will-change: transform, opacity;
 }
 
 .btn-press {
-  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+  transition: transform 120ms ease-out,
     background-color 120ms ease-out,
     border-color 120ms ease-out,
-    color 120ms ease-out;
+    color 120ms ease-out,
+    opacity 120ms ease-out;
 }
 
 .btn-press:active {
@@ -238,12 +274,12 @@
 }
 
 /* ============================================================================
-   MapLibre GL Vector Map Styling (Zero Paid APIs)
+   MapLibre GL Vector Map Styling (Monochrome Apple Maps Aesthetic)
    ============================================================================ */
 
 .maplibregl-map {
   font-family: var(--font-sans);
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
 }
 
 .maplibregl-canvas:focus {
@@ -251,26 +287,29 @@
 }
 
 .maplibregl-ctrl-top-left {
-  top: 66px !important;
-  left: 10px !important;
+  top: 72px !important;
+  left: 16px !important;
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(6px);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 9999px;
   font-size: 10px;
-}
-
-.dark .maplibregl-ctrl-attrib.maplibregl-compact {
-  background-color: rgba(17, 26, 46, 0.85);
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .maplibregl-popup-content {
   border-radius: 12px !important;
   padding: 6px 10px !important;
-  box-shadow: 0 10px 24px -8px rgba(11, 18, 32, 0.3) !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-ink) !important;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.14) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--bg-surface) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -278,6 +317,7 @@
   .card-enter,
   .sheet-enter,
   .pill-settle,
+  .gps-pulse,
   .sos-radar-ring {
     animation: none !important;
     transition: none !important;

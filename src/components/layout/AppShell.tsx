@@ -14,14 +14,15 @@ import {
 import {
   ArrowLeft,
   Bell,
-  Compass,
+  Car,
   Home,
   LogIn,
   Moon,
+  Route,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sun,
-  Ticket,
   User,
   X,
 } from "lucide-react";
@@ -49,9 +50,9 @@ import { useCurrentUser } from "@/lib/useCurrentUser";
 
 const MOBILE_TAB_ITEMS = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/find", label: "Find", icon: Compass },
-  { href: "/trips", label: "Trips", icon: Ticket },
-  { href: "/profile", label: "Profile", icon: User },
+  { href: "/find", label: "Find", icon: Search },
+  { href: "/trips", label: "Trips", icon: Route },
+  { href: "/profile", label: "Account", icon: User },
 ] as const;
 
 const BLR_EASTER_LINES = [
@@ -68,10 +69,16 @@ function isMapOverlayRoute(pathname: string): boolean {
   );
 }
 
+function hasCustomStickyHeader(pathname: string): boolean {
+  return pathname === "/find";
+}
+
 function shouldShowBottomTabs(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/find" ||
+    pathname === "/offer" ||
+    pathname.startsWith("/rides/") ||
     pathname === "/trips" ||
     pathname === "/profile" ||
     pathname === "/admin"
@@ -104,14 +111,17 @@ export function AppShell({ children }: AppShellProps) {
     null
   );
 
-  // Subtle 5-tap Car logo Easter egg
+  // Subtle 5-tap logo Easter egg
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [easterToast, setEasterToast] = useState<string | null>(null);
   const [easterConfetti, setEasterConfetti] = useState(false);
 
   const mapOverlayMode = isMapOverlayRoute(pathname);
+  const customStickyHeader = hasCustomStickyHeader(pathname);
   const showBottomTabs = shouldShowBottomTabs(pathname);
+  const isOfferRoute = pathname === "/offer";
+  const isRideDetailRoute = pathname.startsWith("/rides/");
 
   // Sync Capacitor Android status bar color with active theme
   useEffect(() => {
@@ -197,7 +207,6 @@ export function AppShell({ children }: AppShellProps) {
     }
   }, [handleIncomingNotificationBatch]);
 
-  // Push-driven + visibility-aware notification sync (30s calm fallback while visible)
   useEffect(() => {
     if (!user) {
       seededInitialNotifsRef.current = false;
@@ -299,15 +308,17 @@ export function AppShell({ children }: AppShellProps) {
     }
   }
 
-  function isActive(href: string): boolean {
-    if (href === "/") return pathname === "/";
+  function isActiveTab(href: string): boolean {
+    if (href === "/") return pathname === "/" || pathname === "/offer";
+    if (href === "/trips")
+      return pathname === "/trips" || pathname.startsWith("/rides/");
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
   return (
     <div className="flex min-h-[100dvh] w-full justify-center">
-      {/* Strict Phone-First App Frame (430px max everywhere) */}
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)] min-[480px]:shadow-[0_0_48px_-16px_rgba(20,21,23,0.16)]">
+      {/* Phone-First App Frame (430px max everywhere) */}
+      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] min-[480px]:border-x min-[480px]:border-[var(--border-subtle)]">
         <IncomingSosCallOverlay authenticated={Boolean(user)} />
         <PermissionsSheet
           authenticated={Boolean(user)}
@@ -318,21 +329,21 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Real-Time In-App Heads-Up Banner */}
         {pushBanner && (
-          <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-[410px] px-3">
+          <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-[410px] px-4">
             <button
               type="button"
               onClick={() => void handleNotificationClick(pushBanner)}
-              className={`animate-fade-up btn-press flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left shadow-2xl ${
+              className={`animate-fade-up btn-press flex w-full items-start gap-3 rounded-[16px] border p-3.5 text-left shadow-sm ${
                 pushBanner.type === "SOS_ALERT"
-                  ? "border-rose-400/50 bg-rose-600 text-white"
+                  ? "border-[var(--sos-red)] bg-[var(--sos-red)] text-[var(--on-sos)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)]"
               }`}
             >
               <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                   pushBanner.type === "SOS_ALERT"
-                    ? "bg-white/20 text-white"
-                    : "bg-[var(--accent-signal)]/12 text-[var(--accent-signal)]"
+                    ? "bg-black/15 text-[var(--on-sos)]"
+                    : "bg-[var(--bg-subtle)] text-[var(--primary)]"
                 }`}
               >
                 {pushBanner.type === "SOS_ALERT" ? (
@@ -342,13 +353,11 @@ export function AppShell({ children }: AppShellProps) {
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-extrabold">
-                  {pushBanner.title}
-                </p>
+                <p className="truncate text-xs font-bold">{pushBanner.title}</p>
                 <p
                   className={`mt-0.5 line-clamp-2 text-[11px] ${
                     pushBanner.type === "SOS_ALERT"
-                      ? "text-rose-100"
+                      ? "opacity-85"
                       : "text-[var(--text-muted)]"
                   }`}
                 >
@@ -372,126 +381,153 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Subtle Easter Egg Pill Toast */}
         {easterToast && !pushBanner && (
-          <div className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto flex max-w-[400px] justify-center px-4">
-            <div className="animate-fade-up rounded-2xl border border-[var(--accent-signal)]/40 bg-[var(--text-ink)] px-3.5 py-2 text-center text-xs font-semibold text-[var(--bg-surface)] shadow-xl">
+          <div className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto flex max-w-[400px] justify-center px-5">
+            <div className="animate-fade-up rounded-full border border-[var(--border-subtle)] bg-[var(--primary)] px-4 py-2 text-center text-xs font-semibold text-[var(--on-primary)] shadow-sm">
               {easterToast}
             </div>
           </div>
         )}
 
-        {/* Top Chrome: Strictly max 2 floating controls on map routes; crisp sticky bar on list routes */}
-        <header
-          className={
-            mapOverlayMode
-              ? "pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto w-full max-w-[430px] pt-safe"
-              : "sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/94 pt-safe backdrop-blur-md"
-          }
-        >
-          <div className="flex h-14 items-center justify-between px-4">
-            <div className="pointer-events-auto flex min-w-0 items-center gap-2">
-              {pathname === "/" ? (
-                <Link
-                  href="/"
-                  onClick={handleBrandTap}
-                  className="btn-press flex h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pl-1.5 pr-3.5 text-sm font-extrabold tracking-tight shadow-[0_6px_18px_-6px_rgba(11,18,32,0.28)] backdrop-blur-md"
-                >
-                  <RideMateLogo size={30} />
-                  <span className="tracking-[-0.03em]">RideMate</span>
-                </Link>
-              ) : mapOverlayMode ? (
-                <button
-                  type="button"
-                  onClick={() => router.back()}
-                  aria-label="Go back"
-                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 text-[var(--text-ink)] shadow-[0_6px_18px_-6px_rgba(11,18,32,0.28)] backdrop-blur-md"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-              ) : (
-                <Link
-                  href="/"
-                  onClick={handleBrandTap}
-                  className="btn-press flex min-h-[44px] items-center gap-2 text-base font-extrabold tracking-tight"
-                >
-                  <RideMateLogo size={32} />
-                  <span className="tracking-[-0.03em]">RideMate</span>
-                </Link>
-              )}
-
-              {!mapOverlayMode && user?.role === "ADMIN" && (
-                <Link
-                  href="/admin"
-                  className={`btn-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold ${
-                    isActive("/admin")
-                      ? "bg-[var(--accent-signal)] text-white"
-                      : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-signal)]"
-                  }`}
-                >
-                  <ShieldCheck className="h-3 w-3" />
-                  Admin
-                </Link>
-              )}
-            </div>
-
-            <div className="pointer-events-auto flex items-center gap-2">
-              {user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void hapticImpact("light");
-                    setBellOpen((o) => !o);
-                  }}
-                  aria-label="Notifications"
-                  className={`btn-press relative flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md active:bg-[var(--bg-subtle)] ${
-                    mapOverlayMode
-                      ? "shadow-[0_6px_18px_-6px_rgba(20,21,23,0.25)]"
-                      : ""
-                  }`}
-                >
-                  <Bell className="h-4 w-4 text-[var(--text-ink)]" />
-                  {unreadCount > 0 && (
-                    <span className="absolute right-2.5 top-2.5 flex h-2.5 w-2.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-signal)] opacity-75" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--accent-signal)]" />
-                    </span>
-                  )}
-                </button>
-              ) : (
-                pathname !== "/login" && (
+        {/* Top Header: Max 2 floating controls on map routes; crisp monochrome sticky bar on list routes */}
+        {!customStickyHeader && (
+          <header
+            className={
+              mapOverlayMode
+                ? "pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto w-full max-w-[430px] pt-safe"
+                : "sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-safe"
+            }
+          >
+            <div
+              className={`flex items-center justify-between px-5 ${
+                mapOverlayMode ? "pt-4 pb-2" : "h-14"
+              }`}
+            >
+              {/* Left Control */}
+              <div className="pointer-events-auto flex min-w-0 items-center gap-2">
+                {pathname === "/" ? (
                   <Link
-                    href="/login"
-                    className={`btn-press inline-flex h-11 items-center gap-1.5 rounded-full bg-[var(--accent-signal)] px-4 text-xs font-bold text-white ${
-                      mapOverlayMode
-                        ? "shadow-[0_6px_18px_-6px_rgba(37,99,235,0.45)]"
-                        : ""
+                    href="/"
+                    onClick={handleBrandTap}
+                    aria-label="RideMate home"
+                    className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)]"
+                  >
+                    <Car className="h-[19px] w-[19px] text-[var(--primary)]" />
+                    <span>RideMate</span>
+                  </Link>
+                ) : mapOverlayMode ? (
+                  <button
+                    type="button"
+                    onClick={() => router.back()}
+                    aria-label={isOfferRoute ? "Back to Home" : "Back to Trips"}
+                    className="btn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)]"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                ) : (
+                  <Link
+                    href="/"
+                    onClick={handleBrandTap}
+                    className="btn-press inline-flex min-h-[44px] items-center gap-2 text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)]"
+                  >
+                    <RideMateLogo size={28} />
+                    <span>RideMate</span>
+                  </Link>
+                )}
+
+                {!mapOverlayMode && user?.role === "ADMIN" && (
+                  <Link
+                    href="/admin"
+                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold ${
+                      pathname === "/admin"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
                     }`}
                   >
-                    <LogIn className="h-3.5 w-3.5" />
-                    Sign in
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Admin
                   </Link>
-                )
-              )}
+                )}
+              </div>
 
-              {/* Keep theme toggle on non-map pages so map routes strictly stay <= 2 floating controls */}
-              {!mapOverlayMode && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                  }
-                  aria-label="Toggle color theme"
-                  className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-subtle)]"
-                >
-                  {mounted && resolvedTheme === "dark" ? (
-                    <Sun className="h-4 w-4 text-amber-400" />
-                  ) : (
-                    <Moon className="h-4 w-4 text-[var(--text-ink)]" />
-                  )}
-                </button>
-              )}
+              {/* Right Control */}
+              <div className="pointer-events-auto flex items-center gap-2">
+                {isOfferRoute ? (
+                  <div className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-semibold text-[var(--text-ink)] shadow-sm">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-[var(--status-green)]"
+                      aria-hidden="true"
+                    />
+                    <span>Offer a Ride</span>
+                  </div>
+                ) : isRideDetailRoute ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void hapticImpact("medium");
+                      window.dispatchEvent(
+                        new Event("ridemate:open-ride-safety")
+                      );
+                    }}
+                    aria-label="Emergency SOS"
+                    className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--sos-red)] px-4 py-2 text-[14px] font-semibold text-[var(--on-sos)] shadow-sm hover:opacity-90"
+                  >
+                    <ShieldAlert className="h-[18px] w-[18px]" />
+                    <span>SOS</span>
+                  </button>
+                ) : (
+                  <>
+                    {user ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void hapticImpact("light");
+                          setBellOpen((o) => !o);
+                        }}
+                        aria-label="Notifications"
+                        className="btn-press relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-sm hover:bg-[var(--bg-subtle)]"
+                      >
+                        <Bell className="h-[20px] w-[20px]" />
+                        {unreadCount > 0 && (
+                          <span
+                            className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--primary)] ring-2 ring-[var(--bg-surface)]"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    ) : (
+                      pathname !== "/login" && (
+                        <Link
+                          href="/login"
+                          className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 text-[13px] font-semibold text-[var(--on-primary)] shadow-sm hover:opacity-90"
+                        >
+                          <LogIn className="h-3.5 w-3.5" />
+                          Sign in
+                        </Link>
+                      )
+                    )}
+
+                    {!mapOverlayMode && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                        }
+                        aria-label="Toggle color theme"
+                        className="btn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                      >
+                        {mounted && resolvedTheme === "dark" ? (
+                          <Sun className="h-4 w-4" />
+                        ) : (
+                          <Moon className="h-4 w-4" />
+                        )}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        )}
 
         <NotificationsDrawer
           open={bellOpen && Boolean(user)}
@@ -511,40 +547,40 @@ export function AppShell({ children }: AppShellProps) {
           className={
             mapOverlayMode
               ? "flex-1 w-full"
-              : "flex-1 w-full px-4 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]"
+              : customStickyHeader
+              ? "flex-1 w-full pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))]"
+              : "flex-1 w-full px-5 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]"
           }
         >
           {children}
         </main>
 
-        {/* Clean 4-Tab Uber/Rapido Thumb-Zone Bottom Bar (hidden on focused map flows /offer and /rides/[id]) */}
+        {/* Fixed Monochrome 4-Tab Bottom Navigation Bar (Home, Find, Trips, Account) */}
         {showBottomTabs && (
           <nav
-            aria-label="Primary app navigation"
-            className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pb-safe backdrop-blur-md min-[480px]:border-x"
+            aria-label="Primary navigation"
+            className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe min-[480px]:border-x"
           >
-            <div className="grid h-16 grid-cols-4">
+            <div className="grid h-16 grid-cols-4 px-2 py-1">
               {MOBILE_TAB_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = isActive(item.href);
+                const active = isActiveTab(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => void hapticImpact("light")}
-                    className={`btn-press flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+                    className={`btn-press flex min-h-[48px] flex-col items-center justify-center gap-1 text-[11px] font-semibold tracking-[0.02em] ${
                       active
-                        ? "text-[var(--accent-signal)]"
-                        : "text-[var(--text-muted)]"
+                        ? "text-[var(--primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-ink)]"
                     }`}
                   >
-                    <span
-                      className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                        active ? "pill-settle bg-[var(--accent-signal)]/12" : ""
-                      }`}
-                    >
-                      <Icon className="h-[19px] w-[19px]" />
-                    </span>
+                    <Icon
+                      className="h-[22px] w-[22px]"
+                      strokeWidth={active ? 2.4 : 1.75}
+                    />
                     <span>{item.label}</span>
                   </Link>
                 );
