@@ -110,6 +110,7 @@ function OfferRideFlowInner() {
   );
   const [routeOptions, setRouteOptions] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [isFallbackRoute, setIsFallbackRoute] = useState(false);
   const [routing, setRouting] = useState(false);
 
   const [departureLocal, setDepartureLocal] = useState(
@@ -174,6 +175,7 @@ function OfferRideFlowInner() {
             distanceKm: number;
             estimatedDurationMin: number;
             routes?: RouteOption[];
+            isFallback?: boolean;
           };
           const nextRoutes: RouteOption[] =
             Array.isArray(data.routes) && data.routes.length > 0
@@ -189,6 +191,7 @@ function OfferRideFlowInner() {
                 ];
           setRouteOptions(nextRoutes);
           setSelectedRouteId(nextRoutes[0].id);
+          setIsFallbackRoute(Boolean(data.isFallback));
 
           const split = estimateFuelSplit(
             nextRoutes[0].distanceKm,
@@ -387,6 +390,7 @@ function OfferRideFlowInner() {
                 if (!loc) {
                   setRouteOptions([]);
                   setSelectedRouteId(null);
+                  setIsFallbackRoute(false);
                 } else if (!dest) {
                   setPickMode("DEST");
                 }
@@ -405,6 +409,7 @@ function OfferRideFlowInner() {
                 if (!loc) {
                   setRouteOptions([]);
                   setSelectedRouteId(null);
+                  setIsFallbackRoute(false);
                 }
               }}
               dotColor="ink"
@@ -414,45 +419,55 @@ function OfferRideFlowInner() {
 
           {/* Google-Maps-Style Multi-Route Selector Chips */}
           {showRouteStrip && (
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
-              {routing ? (
-                <div className="inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" />
-                  <span>Finding best Bengaluru routes…</span>
+            <div className="space-y-1.5">
+              {isFallbackRoute && !routing && (
+                <div className="flex items-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--sos-red)]" />
+                  <span>
+                    Road routing busy — showing estimated straight-line fallback
+                  </span>
                 </div>
-              ) : (
-                routeOptions.map((opt) => {
-                  const isSelected = opt.id === activeRoute?.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleSelectRoute(opt)}
-                      aria-pressed={isSelected}
-                      className={`btn-press flex min-h-[44px] shrink-0 flex-col items-start justify-center rounded-[14px] border px-3 py-1.5 text-left transition-colors ${
-                        isSelected
-                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
-                      }`}
-                    >
-                      <span className="flex max-w-[185px] items-center gap-1 truncate text-[11px] font-semibold">
-                        <Route className="h-3 w-3 shrink-0 opacity-80" />
-                        <span className="truncate">{opt.label}</span>
-                      </span>
-                      <span
-                        className={`font-mono text-[11px] font-semibold tabular-nums ${
+              )}
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+                {routing ? (
+                  <div className="inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--primary)]" />
+                    <span>Finding best Bengaluru routes…</span>
+                  </div>
+                ) : (
+                  routeOptions.map((opt) => {
+                    const isSelected = opt.id === activeRoute?.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectRoute(opt)}
+                        aria-pressed={isSelected}
+                        className={`btn-press flex min-h-[44px] shrink-0 flex-col items-start justify-center rounded-[14px] border px-3 py-1.5 text-left transition-colors ${
                           isSelected
-                            ? "opacity-90"
-                            : "text-[var(--text-muted)]"
+                            ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
                         }`}
                       >
-                        {opt.distanceKm.toFixed(1)} km · ~
-                        {opt.estimatedDurationMin} min
-                      </span>
-                    </button>
-                  );
-                })
-              )}
+                        <span className="flex max-w-[185px] items-center gap-1 truncate text-[11px] font-semibold">
+                          <Route className="h-3 w-3 shrink-0 opacity-80" />
+                          <span className="truncate">{opt.label}</span>
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] font-semibold tabular-nums ${
+                            isSelected
+                              ? "opacity-90"
+                              : "text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {opt.distanceKm.toFixed(1)} km · ~
+                          {opt.estimatedDurationMin} min
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
 

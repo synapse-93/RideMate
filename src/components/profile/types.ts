@@ -7,6 +7,7 @@ export interface ProfileUser {
   gender: "MALE" | "FEMALE" | "OTHER";
   role: "STUDENT" | "ADMIN";
   emailVerified: boolean;
+  rvceVerified: boolean;
   idCardUrl: string | null;
   idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
   vehicleType: "TWO_WHEELER" | "CAR" | "NONE";

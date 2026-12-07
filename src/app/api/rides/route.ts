@@ -51,6 +51,7 @@ export async function GET(request: Request) {
                   select: {
                     id: true,
                     fullName: true,
+                    rvceVerified: true,
                     idVerificationStatus: true,
                     avgRating: true,
                     phone: true,
@@ -74,6 +75,7 @@ export async function GET(request: Request) {
                     vehicleType: true,
                     vehicleModel: true,
                     vehiclePlate: true,
+                    rvceVerified: true,
                     idVerificationStatus: true,
                     avgRating: true,
                   },
@@ -102,6 +104,7 @@ export async function GET(request: Request) {
             id: true,
             fullName: true,
             gender: true,
+            rvceVerified: true,
             idVerificationStatus: true,
             vehicleType: true,
             vehicleModel: true,

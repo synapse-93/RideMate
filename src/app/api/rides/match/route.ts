@@ -67,6 +67,7 @@ export async function POST(request: Request) {
             id: true,
             fullName: true,
             gender: true,
+            rvceVerified: true,
             idVerificationStatus: true,
             vehicleType: true,
             vehicleModel: true,

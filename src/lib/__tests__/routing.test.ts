@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decodeEncodedPolyline, downsamplePolyline } from "../routingServer";
+import {
+  decodeEncodedPolyline,
+  downsamplePolyline,
+  geoJsonCoordsToLatLng,
+} from "../routingServer";
 import type { LatLng } from "../geo";
 
 function encodePolyline(points: ReadonlyArray<LatLng>, precision = 6): string {
@@ -65,5 +69,19 @@ describe("routingServer.ts — Valhalla polyline decode & downsampling", () => {
       { lat: 12.9345, lng: 77.5345 },
     ];
     expect(downsamplePolyline(small, 220)).toEqual(small);
+  });
+
+  it("converts GeoJSON [lng, lat] coordinates to { lat, lng } and filters invalid pairs", () => {
+    const raw = [
+      [77.6245, 12.9352],
+      [77.5345, 12.9345],
+      [250, 12.9], // invalid longitude
+      ["bad", 12.9],
+    ];
+    const pts = geoJsonCoordsToLatLng(raw);
+    expect(pts).toEqual([
+      { lat: 12.9352, lng: 77.6245 },
+      { lat: 12.9345, lng: 77.5345 },
+    ]);
   });
 });

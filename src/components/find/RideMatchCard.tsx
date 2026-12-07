@@ -26,6 +26,7 @@ export interface MatchedRideItem {
     driver: {
       id: string;
       fullName: string;
+      rvceVerified?: boolean;
       idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
       vehicleType: "TWO_WHEELER" | "CAR" | "NONE";
       vehicleModel: string | null;
@@ -61,20 +62,15 @@ function formatShortTime(iso: string): string {
   });
 }
 
-function inferCampusLabel(originLabel: string, destLabel: string): string {
-  const combined = `${originLabel} ${destLabel}`.toUpperCase();
-  if (combined.includes("RVCE")) return "RVCE";
-  if (combined.includes("PESU") || combined.includes("PES UNIVERSITY"))
-    return "PESU";
-  if (combined.includes("BMSCE") || combined.includes("BMS COLLEGE"))
-    return "BMSCE";
-  return "Campus";
-}
-
 export function RideMatchCard({ item }: { item: MatchedRideItem }) {
   const { ride } = item;
-  const verified = ride.driver.idVerificationStatus === "APPROVED";
-  const campus = inferCampusLabel(ride.originLabel, ride.destLabel);
+  const isRvceVerified = Boolean(ride.driver.rvceVerified);
+  const isAdminVerified = ride.driver.idVerificationStatus === "APPROVED";
+  const badgeLabel = isRvceVerified
+    ? "RVCE Verified"
+    : isAdminVerified
+    ? "Verified"
+    : null;
 
   return (
     <Link
@@ -97,13 +93,13 @@ export function RideMatchCard({ item }: { item: MatchedRideItem }) {
             <span className="truncate text-[15px] font-semibold tracking-[-0.005em] text-[var(--text-ink)]">
               {ride.driver.fullName}
             </span>
-            {verified && (
+            {badgeLabel && (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold tracking-[0.02em] text-[var(--text-ink)]">
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-green)]"
                   aria-hidden="true"
                 />
-                <span>{campus} · Verified</span>
+                <span>{badgeLabel}</span>
               </span>
             )}
           </div>

@@ -12,6 +12,7 @@ export interface CurrentUser {
   gender: "MALE" | "FEMALE" | "OTHER";
   idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
   emailVerified: boolean;
+  rvceVerified: boolean;
   vehicleType?: CostVehicleType;
   vehicleModel?: string | null;
   vehiclePlate?: string | null;

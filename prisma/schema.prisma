@@ -92,8 +92,11 @@ model User {
   gender                Gender
   role                  Role                 @default(STUDENT)
   emailVerified         Boolean              @default(false)
+  rvceVerified          Boolean              @default(false)
   otpCode               String?
   otpExpiresAt          DateTime?
+  otpAttempts           Int                  @default(0)
+  otpSentAt             DateTime?
   idCardUrl             String?
   idVerificationStatus  IdVerificationStatus @default(NONE)
   vehicleType           VehicleType          @default(NONE)

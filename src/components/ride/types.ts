@@ -5,6 +5,7 @@ export interface RideUser {
   id: string;
   fullName: string;
   gender: "MALE" | "FEMALE" | "OTHER";
+  rvceVerified?: boolean;
   idVerificationStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
   vehicleType?: CostVehicleType;
   vehicleModel?: string | null;

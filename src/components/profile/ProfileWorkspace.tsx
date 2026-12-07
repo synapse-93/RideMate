@@ -251,10 +251,10 @@ export function ProfileWorkspace() {
               <h1 className="truncate text-[16px] font-bold tracking-[-0.01em] text-[var(--text-ink)]">
                 {user.fullName}
               </h1>
-              {user.idVerificationStatus === "APPROVED" && (
+              {(user.rvceVerified || user.idVerificationStatus === "APPROVED") && (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-ink)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-green)]" />
-                  Verified
+                  {user.rvceVerified ? "RVCE Verified" : "Verified"}
                 </span>
               )}
             </div>
@@ -409,9 +409,17 @@ export function ProfileWorkspace() {
                   College ID Card
                 </span>
                 <span className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
-                  {user.idVerificationStatus}
+                  {user.rvceVerified
+                    ? "RVCE VERIFIED"
+                    : user.idVerificationStatus}
                 </span>
               </div>
+              {user.rvceVerified && (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Automatically verified via your{" "}
+                  <span className="font-mono">@rvce.edu.in</span> email address.
+                </p>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"

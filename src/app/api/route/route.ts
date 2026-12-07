@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     }
 
     const { origin, dest, vehicleType } = parsed.data;
-    const { routes, source } = await computeRoadRoutes(
+    const { routes, source, isFallback } = await computeRoadRoutes(
       origin,
       dest,
       vehicleType
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       estimatedDurationMin: primary.estimatedDurationMin,
       routes,
       source,
+      isFallback,
     });
   } catch (error: unknown) {
     console.error("Route proxy error:", error);

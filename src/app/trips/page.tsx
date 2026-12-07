@@ -55,6 +55,7 @@ interface RequestedRide {
     driver: {
       id: string;
       fullName: string;
+      rvceVerified?: boolean;
       idVerificationStatus: string;
       vehicleModel: string | null;
       vehicleType: string;
@@ -328,12 +329,18 @@ export default function TripsPage() {
 
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
                     <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                      {req.ride.driver.idVerificationStatus === "APPROVED" && (
+                      {(req.ride.driver.rvceVerified ||
+                        req.ride.driver.idVerificationStatus === "APPROVED") && (
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-green)]" />
                       )}
                       <strong className="truncate font-semibold text-[var(--text-ink)]">
                         {req.ride.driver.fullName}
                       </strong>
+                      {req.ride.driver.rvceVerified && (
+                        <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-ink)]">
+                          RVCE Verified
+                        </span>
+                      )}
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--text-ink)]">
                       Active Hub <ArrowRight className="h-3.5 w-3.5" />

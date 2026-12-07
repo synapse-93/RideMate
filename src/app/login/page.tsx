@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   KeyRound,
   LogIn,
+  Mail,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { RideMateLogo } from "@/components/brand/RideMateLogo";
@@ -59,9 +60,19 @@ function LoginFormContent() {
   const [loading, setLoading] = useState(false);
 
   const [pendingOtpEmail, setPendingOtpEmail] = useState<string | null>(null);
-  const [demoOtpBanner, setDemoOtpBanner] = useState<string | null>(null);
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [resending, setResending] = useState(false);
   const [otpInput, setOtpInput] = useState("");
   const [demoSheetOpen, setDemoSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSec]);
 
   async function performLogin(
     loginEmail: string,
@@ -78,15 +89,19 @@ function LoginFormContent() {
       const data = (await res.json()) as {
         error?: string;
         requiresVerification?: boolean;
-        demoOtp?: string;
+        cooldownSeconds?: number;
         email?: string;
       };
 
       if (!res.ok) {
         if (data.requiresVerification && data.email) {
           setPendingOtpEmail(data.email);
-          setDemoOtpBanner(data.demoOtp ?? null);
-          setError(data.error ?? "Please verify your campus code.");
+          setOtpNotice(
+            data.error ??
+              `Enter the 6-digit verification code emailed to ${data.email}.`
+          );
+          setCooldownSec(data.cooldownSeconds ?? 60);
+          setError(null);
         } else {
           setError(data.error ?? "Invalid email or password.");
         }
@@ -107,6 +122,40 @@ function LoginFormContent() {
   async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     await performLogin(email, password);
+  }
+
+  async function handleResendOtp(): Promise<void> {
+    if (!pendingOtpEmail || cooldownSec > 0 || resending) return;
+    setError(null);
+    setResending(true);
+    try {
+      const res = await fetch("/api/auth/resend-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: pendingOtpEmail }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        cooldownSeconds?: number;
+        retryAfterSec?: number;
+      };
+      if (!res.ok) {
+        if (typeof data.retryAfterSec === "number") {
+          setCooldownSec(data.retryAfterSec);
+        }
+        setError(data.error ?? "Could not resend verification code.");
+        return;
+      }
+      setOtpNotice(
+        data.message ?? `A fresh 6-digit code was sent to ${pendingOtpEmail}.`
+      );
+      setCooldownSec(data.cooldownSeconds ?? 60);
+    } catch {
+      setError("Network error while resending code.");
+    } finally {
+      setResending(false);
+    }
   }
 
   async function handleVerifyOtp(e: FormEvent): Promise<void> {
@@ -159,17 +208,13 @@ function LoginFormContent() {
 
           {pendingOtpEmail ? (
             <form onSubmit={handleVerifyOtp} className="space-y-3.5">
-              {demoOtpBanner && (
-                <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-ink)]">
-                  <p className="flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--status-green)]" />
-                    Verification code:{" "}
-                    <strong className="font-mono text-sm tracking-widest">
-                      {demoOtpBanner}
-                    </strong>
-                  </p>
-                </div>
-              )}
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-ink)]">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                <span>
+                  {otpNotice ??
+                    `Enter the 6-digit verification code emailed to ${pendingOtpEmail}.`}
+                </span>
+              </div>
               <input
                 type="text"
                 inputMode="numeric"
@@ -177,23 +222,49 @@ function LoginFormContent() {
                 maxLength={6}
                 required
                 value={otpInput}
-                onChange={(e) => setOtpInput(e.target.value)}
+                onChange={(e) =>
+                  setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
                 placeholder="Enter 6-digit code"
                 className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-[var(--primary)]"
               />
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || otpInput.length !== 6}
                 className="btn-press min-h-[48px] w-full rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] disabled:opacity-50"
               >
                 {loading ? "Verifying…" : "Verify & Sign In"}
               </button>
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingOtpEmail(null);
+                    setOtpInput("");
+                    setError(null);
+                  }}
+                  className="text-[var(--text-muted)] underline"
+                >
+                  Use another email
+                </button>
+                <button
+                  type="button"
+                  disabled={cooldownSec > 0 || resending}
+                  onClick={() => void handleResendOtp()}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--text-ink)] underline disabled:no-underline disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${resending ? "animate-spin" : ""}`}
+                  />
+                  {cooldownSec > 0 ? `Resend in ${cooldownSec}s` : "Resend code"}
+                </button>
+              </div>
             </form>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div className="space-y-1.5">
                 <label className="block text-[12px] font-semibold text-[var(--text-ink)]">
-                  College Email
+                  Email Address
                 </label>
                 <input
                   type="email"
@@ -203,7 +274,7 @@ function LoginFormContent() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@rvce.edu.in"
+                  placeholder="you@rvce.edu.in or email@gmail.com"
                   className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-base outline-none focus:border-[var(--primary)] focus:bg-[var(--bg-surface)]"
                 />
               </div>

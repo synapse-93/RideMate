@@ -246,12 +246,18 @@ export function RideOverviewTab({
             {getInitials(ride.driver.fullName)}
           </span>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <p className="truncate text-[14px] font-bold text-[var(--text-ink)]">
                 {ride.driver.fullName}
               </p>
-              {ride.driver.idVerificationStatus === "APPROVED" && (
-                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--status-green)]" />
+              {(ride.driver.rvceVerified ||
+                ride.driver.idVerificationStatus === "APPROVED") && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-ink)]">
+                  <BadgeCheck className="h-3 w-3 shrink-0 text-[var(--status-green)]" />
+                  <span>
+                    {ride.driver.rvceVerified ? "RVCE Verified" : "Verified"}
+                  </span>
+                </span>
               )}
             </div>
             <p className="flex items-center gap-1.5 truncate text-[12px] text-[var(--text-muted)]">
